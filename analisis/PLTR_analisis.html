@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palantir Technologies Inc. (PLTR) — Análisis Fundamental y Técnico · Septiembre 2026</title>
+<style>
+  :root {
+    --navy: #0B1120;
+    --navy-mid: #121E38;
+    --accent: #1F52FF;
+    --accent-light: #5C82FF;
+    --accent-dark: #1440CC;
+    --light: #F0F3FF;
+    --white: #FFFFFF;
+    --green: #27AE60;
+    --red: #E74C3C;
+    --amber: #F39C12;
+    --text: #090F1E;
+    --text-secondary: #5A6080;
+    --border: #C8D4F0;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,"Segoe UI",Calibri,Arial,sans-serif; background:var(--light); color:var(--text); font-size:15px; line-height:1.65; }
+
+  /* HERO */
+  .hero { background:var(--navy); border-left:14px solid var(--accent); padding:48px 56px 40px; position:relative; overflow:hidden; }
+  .hero::before { content:''; position:absolute; top:-80px; right:-60px; width:460px; height:460px; border-radius:50%; background:radial-gradient(circle,rgba(31,82,255,0.18) 0%,transparent 65%); pointer-events:none; }
+  .hero::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--accent),transparent); pointer-events:none; }
+  .hero-top { display:flex; align-items:center; gap:32px; flex-wrap:nowrap; }
+  .logo-box { width:110px; height:110px; background:var(--white); border-radius:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 8px 32px rgba(0,0,0,0.45); }
+  .hero-title-block { flex:1; }
+  .title-row { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .company-name { font-family:Georgia,serif; font-size:44px; font-weight:normal; color:var(--white); letter-spacing:-0.5px; }
+  .ticker-badge { border:1.5px solid var(--accent-light); color:var(--accent-light); padding:4px 14px; border-radius:20px; font-size:15px; font-weight:700; letter-spacing:1px; }
+  .hero-subtitle { color:#6A7AA0; font-size:14px; margin-top:8px; }
+  .stat-strip { display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; }
+  .stat-card { background:rgba(255,255,255,0.06); border:1px solid rgba(31,82,255,0.3); border-top:3px solid var(--accent); border-radius:10px; padding:16px 20px; flex:1; min-width:130px; }
+  .stat-label { font-size:10.5px; color:#6A7AA0; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }
+  .stat-value { font-size:22px; font-weight:700; color:var(--white); letter-spacing:-0.5px; }
+  .stat-value.green { color:#5DD891; }
+  .stat-value.amber { color:#FFD084; }
+  .stat-value.red-v { color:#FF6B6B; }
+
+  /* GENERAL */
+  .container { max-width:1140px; margin:0 auto; padding:0 32px; }
+  section { padding:48px 0; }
+  .section-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1.5px; color:var(--accent-dark); margin-bottom:8px; }
+  .section-title { font-family:Georgia,serif; font-size:28px; color:var(--navy); margin-bottom:28px; font-weight:normal; }
+  .section-divider { height:1px; background:var(--border); margin:0 32px; }
+
+  /* B */
+  .about-card { background:var(--white); border-radius:16px; padding:36px 40px; box-shadow:0 2px 20px rgba(0,0,0,0.06); line-height:1.8; font-size:15px; color:#1A2040; }
+  .accent-term { color:var(--accent-dark); font-weight:600; }
+  .biz-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+  .biz-tag { background:rgba(31,82,255,0.08); color:var(--accent-dark); border:1px solid rgba(31,82,255,0.22); padding:5px 14px; border-radius:20px; font-size:12px; font-weight:600; }
+
+  /* C */
+  .competitive-grid { display:grid; grid-template-columns:1fr 360px; gap:24px; align-items:start; }
+  .subsector-cards { display:flex; flex-direction:column; gap:14px; }
+  .subsector-card { background:var(--white); border-left:6px solid var(--accent); border-radius:0 12px 12px 0; padding:18px 22px; box-shadow:0 2px 12px rgba(0,0,0,0.05); }
+  .subsector-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .subsector-name { font-weight:700; font-size:14px; color:var(--navy); }
+  .position-badge { background:var(--accent); color:white; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:800; }
+  .position-badge.p2 { background:var(--navy-mid); }
+  .subsector-share { font-size:12px; color:var(--text-secondary); margin-bottom:6px; }
+  .subsector-note { font-size:13px; color:#1A2040; }
+  .rival-block { background:var(--navy); border-radius:16px; padding:32px 28px; color:var(--white); }
+  .rival-tag { font-size:10.5px; color:#6A7AA0; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+  .rival-name { font-family:Georgia,serif; font-size:26px; color:var(--white); margin-bottom:4px; }
+  .rival-slogan { color:var(--accent-light); font-size:13px; font-style:italic; margin-bottom:20px; padding-bottom:20px; border-bottom:1px solid rgba(255,255,255,0.1); }
+  .rival-bullets { list-style:none; display:flex; flex-direction:column; gap:12px; }
+  .rival-bullets li { padding-left:18px; position:relative; font-size:13.5px; color:#A0B0D0; line-height:1.55; }
+  .rival-bullets li::before { content:'›'; position:absolute; left:0; color:var(--accent-light); font-weight:700; }
+
+  /* D */
+  .catalyst-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-bottom:20px; }
+  .catalyst-card { background:var(--white); border-top:4px solid var(--accent); border-radius:0 0 16px 16px; padding:28px 24px; box-shadow:0 2px 12px rgba(0,0,0,0.05); }
+  .catalyst-icon { font-size:28px; margin-bottom:12px; display:block; }
+  .catalyst-title { font-weight:700; font-size:15px; color:var(--navy); margin-bottom:10px; }
+  .catalyst-text { font-size:13.5px; color:#1A2040; line-height:1.65; }
+  .risk-block { background:var(--navy); border-radius:12px; padding:18px 28px; color:#6A7AA0; font-size:13.5px; line-height:1.7; }
+  .risk-keyword { color:var(--accent-light); font-weight:600; }
+
+  /* E */
+  .market-cap-card { background:var(--white); border-radius:16px; padding:28px 36px; display:flex; align-items:center; gap:48px; box-shadow:0 2px 16px rgba(0,0,0,0.06); margin-bottom:24px; flex-wrap:wrap; }
+  .mcap-big { flex:1; min-width:200px; }
+  .mcap-label { font-size:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:1px; }
+  .mcap-value { font-family:Georgia,serif; font-size:46px; color:var(--navy); font-weight:normal; letter-spacing:-1px; line-height:1.1; }
+  .mcap-metrics { display:flex; gap:32px; flex-wrap:wrap; }
+  .metric-item { text-align:center; }
+  .metric-value { font-size:22px; font-weight:700; color:var(--navy); }
+  .metric-label { font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+  /* RULE OF 40 VISUAL */
+  .rule40-card { background:var(--navy); border-radius:16px; padding:28px 36px; margin-bottom:24px; display:flex; align-items:center; gap:48px; flex-wrap:wrap; }
+  .rule40-big { flex:1; min-width:180px; text-align:center; }
+  .rule40-number { font-family:Georgia,serif; font-size:72px; color:var(--accent-light); line-height:1; font-weight:normal; letter-spacing:-2px; }
+  .rule40-label { font-size:13px; color:#6A7AA0; margin-top:8px; text-transform:uppercase; letter-spacing:1px; }
+  .rule40-sub { font-size:11px; color:#4A5A80; margin-top:4px; }
+  .rule40-metrics { flex:2; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .r40-metric { background:rgba(255,255,255,0.06); border-radius:10px; padding:16px; text-align:center; border-top:2px solid var(--accent); }
+  .r40-val { font-size:24px; font-weight:800; color:var(--white); }
+  .r40-lbl { font-size:10.5px; color:#6A7AA0; text-transform:uppercase; letter-spacing:0.6px; margin-top:6px; }
+
+  /* SEGMENT BARS */
+  .seg-card { background:var(--white); border-radius:16px; padding:28px 36px; box-shadow:0 2px 16px rgba(0,0,0,0.06); margin-bottom:24px; }
+  .seg-title { font-weight:700; font-size:14px; color:var(--navy); margin-bottom:20px; }
+  .seg-row { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+  .seg-label { font-size:12px; color:var(--text-secondary); width:180px; flex-shrink:0; text-align:right; }
+  .seg-bar-bg { flex:1; background:#E8EEFF; border-radius:6px; height:22px; overflow:hidden; }
+  .seg-bar { height:100%; border-radius:6px; display:flex; align-items:center; padding-left:10px; font-size:11px; font-weight:700; color:white; white-space:nowrap; overflow:hidden; }
+  .seg-val { font-size:13px; font-weight:700; color:var(--navy); width:90px; flex-shrink:0; }
+
+  .tables-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .data-table { background:var(--white); border-radius:16px; overflow:hidden; box-shadow:0 2px 16px rgba(0,0,0,0.06); }
+  .table-header { padding:16px 22px; font-weight:700; font-size:13px; }
+  .table-header.dark { background:var(--navy); color:var(--white); }
+  .table-header.accent { background:var(--accent); color:var(--white); }
+  .table-header .th-sub { font-weight:400; font-size:11px; opacity:0.75; margin-top:2px; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:13px 22px; font-size:13.5px; border-bottom:1px solid var(--border); }
+  tr:last-child td { border-bottom:none; }
+  td:first-child { color:var(--text-secondary); }
+  td:last-child { font-weight:600; text-align:right; }
+  .yoy-green { color:var(--green); }
+  .yoy-red { color:var(--red); }
+  .yoy-amber { color:var(--amber); }
+  tr:nth-child(even) { background:#F6F8FF; }
+
+  /* QUOTE */
+  .quote-card { background:var(--navy-mid); border-left:6px solid var(--accent); border-radius:0 12px 12px 0; padding:22px 28px; margin-bottom:28px; }
+  .quote-text { font-family:Georgia,serif; font-size:16px; color:var(--white); line-height:1.75; font-style:italic; }
+  .quote-author { font-size:12px; color:var(--accent-light); margin-top:10px; font-weight:600; letter-spacing:0.5px; }
+
+  /* F */
+  .technical-grid { display:grid; grid-template-columns:320px 1fr; gap:20px; align-items:stretch; }
+  .ath-block { background:var(--navy); border-radius:16px; padding:40px 32px; display:flex; flex-direction:column; justify-content:center; }
+  .ath-label { font-size:11px; color:#6A7AA0; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .ath-pct { font-family:Georgia,serif; font-size:88px; line-height:0.9; color:#FFD084; letter-spacing:-4px; margin-bottom:24px; }
+  .ath-details { list-style:none; display:flex; flex-direction:column; gap:12px; }
+  .ath-details li { font-size:13px; color:#A0B0D0; display:flex; flex-direction:column; }
+  .detail-label { font-size:10px; color:#6A7AA0; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:1px; }
+  .technical-card { background:var(--white); border-left:6px solid var(--accent); border-radius:0 16px 16px 0; padding:32px; box-shadow:0 2px 16px rgba(0,0,0,0.06); }
+  .technical-card h3 { font-family:Georgia,serif; font-size:18px; font-weight:normal; color:var(--navy); margin-bottom:20px; }
+  .tech-bullets { list-style:none; display:flex; flex-direction:column; gap:14px; }
+  .tech-bullets li { padding-left:20px; position:relative; font-size:14px; color:#1A2040; line-height:1.55; }
+  .tech-bullets li::before { content:'▸'; position:absolute; left:0; color:var(--accent-dark); font-size:12px; top:2px; }
+
+  /* G */
+  .chart-section { padding-bottom:56px; }
+  .chart-wrapper { background:var(--white); border-radius:16px; overflow:hidden; box-shadow:0 2px 20px rgba(0,0,0,0.08); }
+  .chart-wrapper iframe { width:100%; height:560px; border:none; display:block; }
+
+  /* H */
+  footer { background:var(--navy); color:#6A7AA0; padding:40px 56px; font-size:12.5px; line-height:1.8; }
+  footer .footer-date { color:var(--white); font-weight:600; margin-bottom:12px; font-size:13px; }
+  footer a { color:var(--accent-light); text-decoration:none; }
+  footer a:hover { text-decoration:underline; }
+  .sources-title { color:#A0B0D0; font-weight:600; margin-bottom:8px; margin-top:16px; font-size:12px; text-transform:uppercase; letter-spacing:1px; }
+  .sources-list { display:flex; flex-direction:column; gap:4px; }
+
+  @media(max-width:640px){
+    .hero{padding:32px 24px;border-left-width:8px;}
+    .hero-top{flex-wrap:wrap;}
+    .company-name{font-size:28px;}
+    .competitive-grid,.tables-grid,.technical-grid{grid-template-columns:1fr;}
+    .catalyst-grid{grid-template-columns:1fr;}
+    .ath-pct{font-size:64px;}
+    .mcap-value{font-size:32px;}
+    .rule40-metrics{grid-template-columns:repeat(2,1fr);}
+    footer{padding:32px 24px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- A) HERO -->
+<div class="hero">
+  <div class="hero-top">
+    <!-- Palantir logo SVG inline -->
+    <div class="logo-box">
+      <svg width="92" height="92" viewBox="0 0 92 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="5" y="5" width="82" height="82" rx="12" fill="#0B1120"/>
+        <!-- Palantir ring/circle logo -->
+        <circle cx="46" cy="46" r="28" stroke="#1F52FF" stroke-width="6" fill="none"/>
+        <circle cx="46" cy="46" r="14" fill="#1F52FF"/>
+        <circle cx="46" cy="46" r="7" fill="#0B1120"/>
+        <!-- Outer glow dots -->
+        <circle cx="46" cy="18" r="3" fill="#5C82FF"/>
+        <circle cx="74" cy="46" r="3" fill="#5C82FF"/>
+        <circle cx="46" cy="74" r="3" fill="#5C82FF"/>
+        <circle cx="18" cy="46" r="3" fill="#5C82FF"/>
+      </svg>
+    </div>
+
+    <div class="hero-title-block">
+      <div class="title-row">
+        <h1 class="company-name">Palantir Technologies</h1>
+        <span class="ticker-badge">NASDAQ: PLTR</span>
+      </div>
+      <p class="hero-subtitle">La plataforma de IA soberana para gobiernos y empresas · Gotham · Foundry · AIP &nbsp;·&nbsp; Análisis fundamental y técnico &nbsp;·&nbsp; Septiembre 2026</p>
+    </div>
+  </div>
+
+  <div class="stat-strip">
+    <div class="stat-card"><div class="stat-label">Cotización (9 sep)</div><div class="stat-value">$170.30</div></div>
+    <div class="stat-card"><div class="stat-label">Market Cap</div><div class="stat-value">$409B</div></div>
+    <div class="stat-card"><div class="stat-label">Revenue Q2'26 YoY</div><div class="stat-value green">+93%</div></div>
+    <div class="stat-card"><div class="stat-label">US Commercial Q2 YoY</div><div class="stat-value green">+149%</div></div>
+    <div class="stat-card"><div class="stat-label">Dist. ATH histórico</div><div class="stat-value amber">−17.8%</div></div>
+  </div>
+</div>
+
+<!-- B) DESCRIPCIÓN -->
+<section>
+  <div class="container">
+    <div class="section-label">Descripción</div>
+    <h2 class="section-title">¿A qué se dedica?</h2>
+    <div class="about-card">
+      <p>Palantir Technologies es la empresa de software de <span class="accent-term">inteligencia artificial soberana</span> líder para gobiernos y grandes empresas, fundada en 2003 por Peter Thiel, Alex Karp (CEO) y Stephen Cohen. Opera cuatro plataformas: <span class="accent-term">Gotham</span> (inteligencia contraterrorismo y defensa, Fuerzas Armadas de EE.UU., OTAN), <span class="accent-term">Foundry</span> (plataforma de datos y operaciones para corporaciones), <span class="accent-term">Apollo</span> (despliegue continuo de software en entornos clasificados y edge) y la estrella actual: <span class="accent-term">AIP</span> (AI Platform), que conecta LLMs directamente con los datos y operaciones del cliente.</p>
+      <br>
+      <p>AIP es la razón del salto cuántico de Palantir: en Q2 2026, el revenue comercial en EE.UU. creció <span class="accent-term">+149% YoY</span> hasta $764M, mientras el gobierno americano llegó a <span class="accent-term">$809M (+90% YoY)</span>. El concepto central de Karp es la <span class="accent-term">"AI sovereignty"</span> — datos empresariales que nunca se convierten en datos de entrenamiento de un modelo externo. El RDV (Remaining Deal Value) comercial EE.UU. alcanzó <span class="accent-term">$6.238B (+124% YoY)</span>, garantizando visibilidad de revenue por años. Con solo <span class="accent-term">4.401 empleados</span> generando $409B de market cap, Palantir es el negocio de software más eficiente del mundo por trabajador.</p>
+      <div class="biz-tags">
+        <span class="biz-tag">AIP — AI Platform</span>
+        <span class="biz-tag">Gotham (Defensa/Intel)</span>
+        <span class="biz-tag">Foundry (Enterprise)</span>
+        <span class="biz-tag">Apollo (Deploy)</span>
+        <span class="biz-tag">AI Sovereignty</span>
+        <span class="biz-tag">Boot Camps / AIP demos</span>
+        <span class="biz-tag">Rule of 40 = 155%</span>
+        <span class="biz-tag">4.401 empleados · $409B market cap</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- C) COMPETENCIA -->
+<section>
+  <div class="container">
+    <div class="section-label">Mercado</div>
+    <h2 class="section-title">Posición competitiva</h2>
+    <div class="competitive-grid">
+      <div class="subsector-cards">
+
+        <div class="subsector-card">
+          <div class="subsector-top">
+            <span class="subsector-name">IA soberana para gobierno y defensa</span>
+            <span class="position-badge">#1</span>
+          </div>
+          <div class="subsector-share">Gotham: US DoD, CIA, FBI, OTAN · contratos clasificados multi-año</div>
+          <div class="subsector-note">Anduril, Shield AI y Scale AI compiten en defensa pero en segmentos específicos (autónomous systems, data labeling). Ninguno tiene la integración end-to-end de Gotham + Apollo para operaciones clasificadas en entornos air-gapped. Es la ventaja más difícil de replicar de Palantir.</div>
+        </div>
+
+        <div class="subsector-card">
+          <div class="subsector-top">
+            <span class="subsector-name">Enterprise AI Platform (AIP)</span>
+            <span class="position-badge">#1</span>
+          </div>
+          <div class="subsector-share">US Commercial RDV $6.238B (+124% YoY) · "Boot Camps" como motor de conversión</div>
+          <div class="subsector-note">ServiceNow y Salesforce tienen plataformas enterprise con IA integrada. Pero la Ontología de Foundry — la capa de datos semánticos que conecta cualquier LLM con la realidad operativa del cliente — no tiene equivalente directo. Los Boot Camps de AIP convierten demos de 5 días en contratos multi-año.</div>
+        </div>
+
+        <div class="subsector-card">
+          <div class="subsector-top">
+            <span class="subsector-name">Sovereign AI Cloud (Internacional)</span>
+            <span class="position-badge p2">#2</span>
+          </div>
+          <div class="subsector-share">UK NHS, Arabia Saudita, Ucrania, Israel · revenue internacional en recuperación</div>
+          <div class="subsector-note">El segmento internacional fue el punto débil en Q2 — plano en crecimiento vs EE.UU. La alianza con Nebius (nombrado "preferred sovereign AI partner" en septiembre 2026) apunta a acelelar el rollout europeo de AI soberana, donde AWS y Azure son rivales directos.</div>
+        </div>
+
+        <div class="subsector-card">
+          <div class="subsector-top">
+            <span class="subsector-name">AI para salud, energía y manufactura</span>
+            <span class="position-badge">#1</span>
+          </div>
+          <div class="subsector-share">PwC deal (sep'26) · clientes Fortune 500 standardizando en Foundry + AIP</div>
+          <div class="subsector-note">El deal con PwC (anunciado septiembre 2026) cataliza el acceso a clientes Fortune 500 vía consultoría. IBM, Accenture y Deloitte también llevan IA a enterprise, pero sin la ontología propietaria que diferencia a Palantir en decisiones operativas en tiempo real.</div>
+        </div>
+
+      </div>
+
+      <div class="rival-block">
+        <div class="rival-tag">Rival Principal</div>
+        <div class="rival-name">Microsoft Azure + Copilot<br><span style="font-size:13px;font-family:sans-serif;opacity:0.75;">+ ServiceNow AI + Salesforce Einstein</span></div>
+        <div class="rival-slogan">La mayor amenaza estructural</div>
+        <ul class="rival-bullets">
+          <li>Microsoft Azure OpenAI Service ofrece integración de GPT-4o directamente en el entorno enterprise de las mismas empresas que ya usan Azure para su cloud — sin necesidad de implementar una plataforma separada como Foundry. El bundling con M365 y Teams es la ventaja de distribución más poderosa del mercado.</li>
+          <li>Copilot for Azure / Copilot Studio permite a las empresas crear agentes de IA usando sus propios datos en Azure — un caso de uso muy similar a AIP. La diferencia: Palantir tiene la Ontología (capa de datos semánticos) que Microsoft aún no replica con la misma profundidad operativa.</li>
+          <li>ServiceNow AI Platform y Salesforce Einstein/Agentforce crecen aceleradamente en enterprise AI sin requerir el compromiso de toda la infraestructura de datos que exige Foundry. Son alternativas menos comprehensivas pero más fáciles de adoptar para empresas con arquitecturas heredadas.</li>
+          <li>El gobierno de EE.UU. también contrata directamente con AWS GovCloud, Azure Government y Google Cloud para cargas de IA — rivales de Gotham en el segmento non-classified. La ventaja de Palantir es el acceso air-gapped y clasificado que los hyperscalers no pueden ofrecer por regulación.</li>
+          <li>La concentración geográfica en EE.UU. (81% del revenue) es el mayor riesgo de diversificación: si el mercado internacional (Europa, Asia) no acelera con la tesis de "AI sovereignty", el TAM real de Palantir es significativamente menor al que el precio actual descuenta.</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- D) POTENCIAL FUTURO -->
+<section>
+  <div class="container">
+    <div class="section-label">Perspectivas</div>
+    <h2 class="section-title">Potencial futuro del sector</h2>
+
+    <div class="quote-card">
+      <div class="quote-text">"This quarter was otherworldly: our U.S. commercial revenue grew 149% year-over-year, our overall revenue grew 93% year-over-year, and our Rule of 40 score climbed to 155%. The sovereign AI revolution makes us very optimistic about the future."</div>
+      <div class="quote-author">— Alex Karp, CEO y cofundador · Palantir Q2 2026 Earnings · 3 agosto 2026</div>
+    </div>
+
+    <div class="catalyst-grid">
+      <div class="catalyst-card">
+        <span class="catalyst-icon">▲</span>
+        <div class="catalyst-title">AI Sovereignty: el segmento que nadie más puede servir</div>
+        <div class="catalyst-text">
+          La "AI soberana" es la narrativa central de Palantir: empresas y gobiernos que necesitan IA pero que no pueden — o no quieren — que sus datos se conviertan en datos de entrenamiento de OpenAI, Google o Anthropic. Con regulaciones de datos en la UE (GDPR), industrias reguladas (defensa, salud, finanzas) y estados que desean independencia tecnológica, el TAM de soberanía es enorme y creciente. Palantir es el único actor con plataforma probada en entornos clasificados air-gapped: ningún hyperscaler puede competir en ese segmento por razones regulatorias.
+        </div>
+      </div>
+      <div class="catalyst-card">
+        <span class="catalyst-icon">●</span>
+        <div class="catalyst-title">Boot Camps + AIP: el volante de ventas más eficiente del mercado</div>
+        <div class="catalyst-text">
+          El modelo de "Boot Camps" de AIP — demos intensivas de 5 días donde el cliente ve su propio ROI con datos reales — tiene una tasa de conversión a contratos multi-año extraordinariamente alta. Con US Commercial RDV de $6.238B (+124% YoY), cada trimestre de 2026 y 2027 tiene visibilidad de revenue ya firmada. La guía de $8.154B para FY2026 (+82% YoY) implica que Q3 y Q4 continuarán el ritmo de ~$2.1-2.2B trimestral. La palanca operativa es brutal: revenue creció casi 3× más rápido que los gastos operativos en Q2.
+        </div>
+      </div>
+      <div class="catalyst-card">
+        <span class="catalyst-icon">■</span>
+        <div class="catalyst-title">Rentabilidad GAAP: el portero institucional desbloqueado</div>
+        <div class="catalyst-text">
+          Q2 2026 fue el noveno trimestre consecutivo de EPS GAAP positivo — y el primero con GAAP net income de $1.062B (55% de margen). Este hito abre a Palantir el universo de fondos indexados y fondos de pensiones que solo pueden poseer empresas con GAAP positivo consistente. El FCF de $1.22B (63% de margen) convierte a Palantir en una máquina de caja sin precedentes para su tamaño. El ratio de eficiencia por empleado ($409B market cap / 4.401 trabajadores = ~$93M por empleado) no tiene paralelo en la historia del software.
+        </div>
+      </div>
+    </div>
+    <div class="risk-block">
+      <strong style="color:#C0D0F0;">Riesgos a vigilar:</strong>
+      &nbsp;<span class="risk-keyword">Valuación extrema</span> (P/E 149× · P/S ~53× revenue FY26 · descuenta perfección perpetua)
+      · <span class="risk-keyword">Concentración EE.UU.</span> (81% revenue · internacional plano)
+      · <span class="risk-keyword">Dependencia del gobierno</span> (cambios presupuestarios DoD / DOGE)
+      · <span class="risk-keyword">Cathie Wood recortando</span> (vende $6.5M señal de cautela institucional)
+      · <span class="risk-keyword">Michael Burry en short</span> (apuesta bajista por valuación)
+      · <span class="risk-keyword">Competencia Microsoft</span> (Azure OpenAI + Copilot + Gov Cloud)
+      · <span class="risk-keyword">SBC alta</span> (stock-based compensation históricamente elevada diluyendo EPS GAAP)
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- E) FUNDAMENTALS -->
+<section>
+  <div class="container">
+    <div class="section-label">Financials</div>
+    <h2 class="section-title">Datos fundamentales</h2>
+
+    <div class="market-cap-card">
+      <div class="mcap-big">
+        <div class="mcap-label">Market Capitalization</div>
+        <div class="mcap-value">$409B</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;">4.401 empleados · $93M market cap por empleado · EPS TTM $1.17 · P/E 149× · Próx. earnings: 9 nov 2026</div>
+      </div>
+      <div class="mcap-metrics">
+        <div class="metric-item"><div class="metric-value">149×</div><div class="metric-label">P/E ratio</div></div>
+        <div class="metric-item"><div class="metric-value">$1.17</div><div class="metric-label">EPS TTM</div></div>
+        <div class="metric-item"><div class="metric-value">84%</div><div class="metric-label">Gross margin</div></div>
+        <div class="metric-item"><div class="metric-value">62%</div><div class="metric-label">Adj. op. margin</div></div>
+        <div class="metric-item"><div class="metric-value">63%</div><div class="metric-label">FCF margin</div></div>
+      </div>
+    </div>
+
+    <!-- Rule of 40 visual -->
+    <div class="rule40-card">
+      <div class="rule40-big">
+        <div class="rule40-number">155</div>
+        <div class="rule40-label">Rule of 40</div>
+        <div class="rule40-sub">Q2 2026 · récord absoluto<br>Promedio SaaS: ~40-50</div>
+      </div>
+      <div class="rule40-metrics">
+        <div class="r40-metric">
+          <div class="r40-val">$1.22B</div>
+          <div class="r40-lbl">Free Cash Flow Q2</div>
+        </div>
+        <div class="r40-metric">
+          <div class="r40-val">63%</div>
+          <div class="r40-lbl">FCF Margin</div>
+        </div>
+        <div class="r40-metric">
+          <div class="r40-val">84%</div>
+          <div class="r40-lbl">Gross Margin</div>
+        </div>
+        <div class="r40-metric">
+          <div class="r40-val">$3.37B</div>
+          <div class="r40-lbl">TCV Q2 (+49% YoY)</div>
+        </div>
+        <div class="r40-metric">
+          <div class="r40-val">$6.24B</div>
+          <div class="r40-lbl">US Comm RDV (+124%)</div>
+        </div>
+        <div class="r40-metric">
+          <div class="r40-val">9 trim.</div>
+          <div class="r40-lbl">EPS GAAP beats streak</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Segment bars Q2 2026 -->
+    <div class="seg-card">
+      <div class="seg-title">📊 Revenue por segmento Q2 2026 — La aceleración que redefine el software enterprise</div>
+      <div class="seg-row">
+        <div class="seg-label">US Commercial</div>
+        <div class="seg-bar-bg"><div class="seg-bar" style="width:39%;background:#1F52FF;">$764M · +149% YoY · +28% QoQ</div></div>
+        <div class="seg-val" style="color:var(--accent-dark);font-weight:800;">$764M ★</div>
+      </div>
+      <div class="seg-row">
+        <div class="seg-label">US Government</div>
+        <div class="seg-bar-bg"><div class="seg-bar" style="width:42%;background:#1440CC;">$809M · +90% YoY · +18% QoQ</div></div>
+        <div class="seg-val" style="color:var(--accent-dark);">$809M</div>
+      </div>
+      <div class="seg-row">
+        <div class="seg-label">Intl. Commercial</div>
+        <div class="seg-bar-bg"><div class="seg-bar" style="width:16%;background:#8A9ACC;">$194M · crecimiento moderado</div></div>
+        <div class="seg-val" style="color:#999;">$194M</div>
+      </div>
+      <div class="seg-row">
+        <div class="seg-label">Intl. Government</div>
+        <div class="seg-bar-bg"><div class="seg-bar" style="width:9%;background:#C0C8E0;font-size:10px;">$168M</div></div>
+        <div class="seg-val" style="color:#999;">$168M</div>
+      </div>
+      <div style="margin-top:18px;padding:14px 16px;background:#EEF1FF;border-radius:10px;border-left:4px solid var(--accent);">
+        <div style="font-weight:700;font-size:13px;color:var(--navy);margin-bottom:5px;">⭐ Revenue total Q2 2026: $1.935B (+93% YoY, +19% QoQ) · Beat consenso $1.812B en +6.8%</div>
+        <div style="font-size:13px;color:#1A2040;line-height:1.6;">EE.UU. = 81% del revenue total · GAAP Net Income: $1.062B (55% margin) · 9 trimestres consecutivos superando EPS consensus</div>
+      </div>
+    </div>
+
+    <div class="tables-grid">
+      <div class="data-table">
+        <div class="table-header dark">
+          Q2 2026 · Último trimestre reportado
+          <div class="th-sub">Publicado 3 agosto 2026 · Trim. finalizado 30 junio 2026</div>
+        </div>
+        <table>
+          <tr><td>Revenue total</td><td class="yoy-green">$1.935B &nbsp;(+93% YoY · +19% QoQ)</td></tr>
+          <tr><td>US Commercial</td><td class="yoy-green">$764M &nbsp;(+149% YoY · +28% QoQ) ★</td></tr>
+          <tr><td>US Government</td><td class="yoy-green">$809M &nbsp;(+90% YoY · +18% QoQ)</td></tr>
+          <tr><td>GAAP EPS diluido</td><td class="yoy-green">$0.41 &nbsp;(vs $0.13 Q2'25 = +215% YoY)</td></tr>
+          <tr><td>Adj. EPS</td><td class="yoy-green">$0.41 &nbsp;(vs consensus $0.34 = +20.6%)</td></tr>
+          <tr><td>GAAP Net Income</td><td class="yoy-green">$1.062B &nbsp;(55% de margen)</td></tr>
+          <tr><td>Adj. Operating Income</td><td class="yoy-green">$1.19B &nbsp;(62% de margen)</td></tr>
+          <tr><td>GAAP Operating Income</td><td class="yoy-green">$912M &nbsp;(47% de margen)</td></tr>
+          <tr><td>Free Cash Flow</td><td class="yoy-green">$1.22B &nbsp;(63% de margen)</td></tr>
+          <tr><td>Gross Margin</td><td class="yoy-green">84%</td></tr>
+          <tr><td>TCV (Total Contract Value)</td><td class="yoy-green">$3.37B &nbsp;(+49% YoY)</td></tr>
+          <tr><td>US Comm. RDV</td><td class="yoy-green">$6.238B &nbsp;(+124% YoY)</td></tr>
+          <tr><td>Rule of 40 score</td><td class="yoy-green">155% &nbsp;(récord · avg SaaS: ~45%)</td></tr>
+        </table>
+      </div>
+
+      <div class="data-table">
+        <div class="table-header accent">
+          Q3 2026 · Guidance + Previsiones
+          <div class="th-sub">Reporta 9 noviembre 2026 · Trim. finaliza sep 2026</div>
+        </div>
+        <table>
+          <tr><td>Revenue guidance mgmt.</td><td class="yoy-green">$2.160–$2.164B (+76%+ YoY)</td></tr>
+          <tr><td>Adj. Op. Income guidance</td><td class="yoy-green">$1.292–$1.296B</td></tr>
+          <tr><td>FY 2026 revenue guidance</td><td class="yoy-green">$8.150–$8.158B (82% YoY)</td></tr>
+          <tr><td>FY US Commercial guidance</td><td class="yoy-green">&gt;$3.424B (+134%+ YoY)</td></tr>
+          <tr><td>FY Adj. Op. Income</td><td class="yoy-green">$4.889–$4.897B</td></tr>
+          <tr><td>FY Adj. FCF guidance</td><td class="yoy-green">$4.5–$4.7B</td></tr>
+          <tr><td>Catalizador sep '26</td><td class="yoy-green">PwC expanded deal · Nebius partner</td></tr>
+          <tr><td>PT analistas (avg 21 Buy)</td><td class="yoy-green">$193.88 (+13.8% upside)</td></tr>
+          <tr><td>PT Baird</td><td class="yoy-green">"Premier AI growth asset" · $200</td></tr>
+          <tr><td>PT máximo</td><td class="yoy-green">$255</td></tr>
+          <tr><td>Bear case (Michael Burry)</td><td class="yoy-amber">Short position activa</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- F) TÉCNICO -->
+<section>
+  <div class="container">
+    <div class="section-label">Técnico</div>
+    <h2 class="section-title">Análisis técnico — Distancia a máximos históricos</h2>
+    <div class="technical-grid">
+      <div class="ath-block">
+        <div class="ath-label">Dist. al ATH de cierre</div>
+        <div class="ath-pct">−17.8%</div>
+        <ul class="ath-details">
+          <li><span class="detail-label">Precio actual (9 sep 2026)</span>$170.30</li>
+          <li><span class="detail-label">ATH de cierre histórico</span>$207.18 — 3 noviembre 2025</li>
+          <li><span class="detail-label">ATH intradía 52 sem.</span>$207.52</li>
+          <li><span class="detail-label">Mín. 52 semanas</span>$106.37 (recuperó +60.1%)</li>
+          <li><span class="detail-label">PLTR soared agosto 2026</span>+51% en 1 mes (líder tech sector)</li>
+          <li><span class="detail-label">PT analistas promedio</span>$193.88 (+13.8% upside)</li>
+          <li><span class="detail-label">Próx. earnings</span>9 noviembre 2026</li>
+        </ul>
+      </div>
+      <div class="technical-card">
+        <h3>Lectura técnica · Septiembre 2026</h3>
+        <ul class="tech-bullets">
+          <li><strong>Rally épico desde el mínimo + corrección desde ATH:</strong> PLTR recuperó +60.1% desde su mínimo de 52 semanas ($106.37) hasta los niveles actuales de $170.30. En agosto 2026 fue el mejor mes del sector tech (+51%) impulsado por el blowout de Q2. Pero el ATH histórico de cierre ($207.18, noviembre 2025) sigue a −17.8%, y la acción lleva varios días consolidando después del pico post-Q2.</li>
+          <li><strong>PwC deal + Nebius partnership (sep '26):</strong> El 3 de septiembre PLTR saltó +9% a $182.53 por el deal con PwC que amplía distribución vía consultoría a Fortune 500. El 8 de septiembre anunció a Nebius como "preferred sovereign AI partner" para Europa — la pieza que faltaba para acelerar el revenue internacional plano. Ambos eventos refuerzan la tesis estructural.</li>
+          <li><strong>Resistencias clave:</strong> $182–$185 (zona del spike del PwC deal, primera resistencia). $195–$200 (zona de target de analistas y resistencia psicológica). $207–$208 (ATH histórico — la resistencia definitiva a largo plazo).</li>
+          <li><strong>Soporte primario:</strong> $165–$168 (soporte inmediato, base del canal post-Q2). $155–$158 (soporte del movimiento de agosto). $140–$145 (soporte pre-Q2 earnings). El beta de 2.50 implica alta volatilidad en ambas direcciones — correcciones del 20-30% son parte del patrón histórico de PLTR.</li>
+          <li><strong>El debate de valuación: la mayor tensión del papel.</strong> P/E de 149× sobre EPS TTM de $1.17 descuenta crecimiento perfecto durante años. Michael Burry tiene una posición corta activa. Sin embargo, los bulls argumentan que con FCF de $4.5B proyectado para FY2026 y FCF yield del ~1.1% vs el mercado, el múltiplo EV/FCF se comprime rápidamente si el crecimiento sostiene el ritmo del +82% guiado.</li>
+          <li><strong>Catalizador técnico: earnings del 9 de noviembre 2026 (Q3).</strong> El mercado exigirá: (a) Revenue ≥$2.16B (en línea con guidance), (b) US Commercial acelerando o al menos sosteniendo +130%+, (c) actualización de la guía anual FY2026, (d) primer reporte post-Nebius partnership. Cualquier desaceleración en el segmento estrella (US Commercial) desencadenaría correcciones violentas dada la valuación.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- G) GRÁFICO -->
+<section class="chart-section">
+  <div class="container">
+    <div class="section-label">Precio</div>
+    <h2 class="section-title">Gráfico de cotización · Últimos 24 meses (semanal)</h2>
+    <div class="chart-wrapper">
+      <iframe
+        src="https://s.tradingview.com/widgetembed/?symbol=NASDAQ%3APLTR&interval=W&theme=light&style=1&locale=es&toolbarbg=F1F3F6&hideideas=1&range=24M&hidetoptoolbar=0&hidesidetoolbar=1&saveimage=0&studies=%5B%5D"
+        allowtransparency="true"
+        scrolling="no"
+        allowfullscreen>
+      </iframe>
+    </div>
+  </div>
+</section>
+
+<!-- H) FOOTER -->
+<footer>
+  <div class="footer-date">📊 Análisis generado el 9 de septiembre de 2026</div>
+  <div>Precio $170.30 al 9 de septiembre de 2026. Market cap $409.24B. Último quarter: Q2 2026 (publicado 3 agosto 2026). Próximos earnings: Q3 2026 el 9 noviembre 2026. Este análisis es de carácter informativo y no constituye asesoramiento de inversión. Palantir tiene beta 2.50 y P/E 149× — activo de alta volatilidad que requiere análisis de valuación riguroso.</div>
+  <div class="sources-title">Fuentes consultadas</div>
+  <div class="sources-list">
+    <div>· <a href="https://www.businesswire.com/news/home/20260802523449/en/Palantir-Reports-Q2-2026" target="_blank">BusinessWire — Palantir Q2 2026 Earnings Release oficial (3 agosto 2026)</a></div>
+    <div>· <a href="https://247wallst.com/companies/pltr/earnings/" target="_blank">24/7 Wall St. — PLTR Q2 2026: EPS $0.41 vs est. $0.28 · Revenue $1.94B · +93% YoY</a></div>
+    <div>· <a href="https://finsee.ai/earnings/pltr/2026/q2/en/" target="_blank">Finsee — PLTR Q2 2026: Rule of 40 = 155% · US Comm RDV $6.238B · FCF 63%</a></div>
+    <div>· <a href="https://www.macrotrends.net/stocks/charts/PLTR/palantir-technologies/stock-price-history" target="_blank">MacroTrends — PLTR ATH cierre $207.18 (3 nov 2025) · 52-week range $106.37–$207.52</a></div>
+    <div>· <a href="https://www.investing.com/equities/palantir-technologies-inc" target="_blank">Investing.com — PLTR $170.30 (9 sep 2026) · market cap $409.24B · EPS TTM $1.17 · P/E 149×</a></div>
+    <div>· <a href="https://robinhood.com/us/en/stocks/PLTR/" target="_blank">Robinhood — PLTR P/E 148.99 · market cap $409.22B · 52-week high $207.52</a></div>
+    <div>· <a href="https://www.cnn.com/markets/stocks/PLTR" target="_blank">CNN Markets — PwC deal +9% sep'26 · Nebius preferred partner · Cathie Wood trimming · Burry short</a></div>
+  </div>
+</footer>
+
+</body>
+</html>
