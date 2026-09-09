@@ -765,7 +765,8 @@ db.ref('finanzas/state').once('value').then(function(snap) {
 
   <div class="card" style="background:#1a1a00;border-color:#444">
     <p style="font-size:12px;color:#888;line-height:1.6">
-      <strong style="color:#aaa">Cómo se calcula:</strong> Dólar implícito = Precio CEDEAR (ARS) × Ratio ÷ Precio de la acción en USA (USD). La señal compara ese implícito contra el dólar MEP con una banda de tolerancia de ±5%: 🟢 más de 5% por debajo (CEDEAR barato en dólares), 🟡 dentro de la banda (en línea), 🔴 más de 5% por encima (CEDEAR caro en dólares).<br>
+      <strong style="color:#aaa">Cómo se calcula:</strong> Dólar implícito = Precio CEDEAR en pesos × Ratio ÷ Precio de la acción en USA (USD). La señal compara ese implícito contra el dólar MEP con una banda de tolerancia de ±5%: 🟢 más de 5% por debajo (CEDEAR barato en dólares), 🟡 dentro de la banda (en línea), 🔴 más de 5% por encima (CEDEAR caro en dólares).<br>
+      <strong style="color:#aaa">Nota:</strong> se usa el ticker del CEDEAR en pesos (ej. AAPL), no el sufijo "D" (ej. AAPLD), que cotiza directo en dólares MEP y es otro instrumento.<br>
       Fuente: <a href="https://data912.com" target="_blank" style="color:#378ADD">data912.com</a> (dato público sin login, con demora aproximada de hasta 2hs respecto al mercado — no es tick a tick). Fuera del horario de rueda se muestra el último cierre disponible. Esto es informativo y no constituye asesoramiento financiero.
     </p>
   </div>
@@ -1749,14 +1750,20 @@ function renderInversiones(){
 }
 
 // CEDEARS — comparador vs dolar MEP (fuente: data912.com)
+// Importante: el ticker CON sufijo "D" (ej. AAPLD) cotiza directo en USD (segmento dolar/MEP),
+// NO es el precio en pesos. El CEDEAR en pesos es el ticker SIN "D" (ej. AAPL). Por eso acá
+// usamos el ticker sin D para el precio ARS. Ratios verificados contra listado oficial BYMA (12/6/2026).
 var CEDEAR_LIST=[
-  {t:'AAPLD',us:'AAPL',ratio:20,nombre:'Apple Inc.'},
-  {t:'MSFTD',us:'MSFT',ratio:20,nombre:'Microsoft Corp.'},
-  {t:'GOOGLD',us:'GOOGL',ratio:58,nombre:'Alphabet Inc. (Cl. A)'},
-  {t:'NVDAD',us:'NVDA',ratio:24,nombre:'NVIDIA Corp.'},
-  {t:'AMZND',us:'AMZN',ratio:34,nombre:'Amazon.com Inc.'},
-  {t:'MELID',us:'MELI',ratio:2,nombre:'Mercadolibre Inc.'},
-  {t:'KOD',us:'KO',ratio:8,nombre:'Coca-Cola Co.'}
+  {t:'AAPL',us:'AAPL',ratio:20,nombre:'Apple Inc.'},
+  {t:'AMZN',us:'AMZN',ratio:144,nombre:'Amazon.com Inc.'},
+  {t:'DIA',us:'DIA',ratio:20,nombre:'SPDR Dow Jones Industrial ETF'},
+  {t:'GOOGL',us:'GOOGL',ratio:58,nombre:'Alphabet Inc. (Cl. A)'},
+  {t:'KO',us:'KO',ratio:5,nombre:'Coca-Cola Co.'},
+  {t:'MELI',us:'MELI',ratio:120,nombre:'Mercadolibre Inc.'},
+  {t:'MSFT',us:'MSFT',ratio:30,nombre:'Microsoft Corp.'},
+  {t:'NVDA',us:'NVDA',ratio:24,nombre:'NVIDIA Corp.'},
+  {t:'QQQ',us:'QQQ',ratio:20,nombre:'Invesco QQQ Trust (Nasdaq-100)'},
+  {t:'SPY',us:'SPY',ratio:60,nombre:'SPDR S&P 500 ETF'}
 ];
 var CD_BANDA=0.05; // banda de tolerancia del semaforo: +/-5% sobre el dolar MEP
 var cdData={mep:null,ccl:null,precios:{cedear:{},usa:{}},horaFetch:null};
@@ -1778,30 +1785,52 @@ function cdExtraerPrecio(it){
   for(var i=0;i<candidatos.length;i++)if(typeof it[candidatos[i]]==='number'&&it[candidatos[i]]>0)return it[candidatos[i]];
   return null;
 }
+// Fetch con timeout explicito + diagnostico en consola, para no quedarnos "colgados" sin feedback
+function cdFetchJson(url,timeoutMs){
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort();},timeoutMs||9000):null;
+  return fetch(url,ctrl?{signal:ctrl.signal}:{}).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok){console.warn('[CEDEARs] '+url+' respondio HTTP '+r.status);return {ok:false,data:null};}
+    return r.json().then(function(d){console.log('[CEDEARs] OK '+url,d);return {ok:true,data:d};});
+  }).catch(function(err){
+    if(timer)clearTimeout(timer);
+    console.error('[CEDEARs] fallo '+url+' -> '+(err&&err.name==='AbortError'?'timeout':err));
+    return {ok:false,data:null,err:(err&&err.name==='AbortError')?'timeout':'network/CORS'};
+  });
+}
 function fetchCedears(){
   cdSetStatus('Actualizando cotizaciones…');
   Promise.all([
-    fetch('https://data912.com/live/mep').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
-    fetch('https://data912.com/live/ccl').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
-    fetch('https://data912.com/live/arg_cedears').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];}),
-    fetch('https://data912.com/live/usa_stocks').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})
+    cdFetchJson('https://data912.com/live/mep',9000),
+    cdFetchJson('https://data912.com/live/ccl',9000),
+    cdFetchJson('https://data912.com/live/arg_cedears',9000),
+    cdFetchJson('https://data912.com/live/usa_stocks',9000)
   ]).then(function(res){
-    var cedearsArr=res[2],usaArr=res[3];
-    cdData.mep=cdExtraerValor(res[0]);
-    cdData.ccl=cdExtraerValor(res[1]);
+    var falloTodos=res.every(function(r){return !r.ok;});
+    var cedearsArr=res[2].data||[],usaArr=res[3].data||[];
+    cdData.mep=res[0].ok?cdExtraerValor(res[0].data):null;
+    cdData.ccl=res[1].ok?cdExtraerValor(res[1].data):null;
     var mapaCedear={};if(Array.isArray(cedearsArr))for(var i=0;i<cedearsArr.length;i++){var it=cedearsArr[i];if(it&&it.symbol)mapaCedear[String(it.symbol).toUpperCase()]=cdExtraerPrecio(it);}
     var mapaUsa={};if(Array.isArray(usaArr))for(var j=0;j<usaArr.length;j++){var it2=usaArr[j];if(it2&&it2.symbol)mapaUsa[String(it2.symbol).toUpperCase()]=cdExtraerPrecio(it2);}
     cdData.precios={cedear:mapaCedear,usa:mapaUsa};
     cdData.horaFetch=new Date();
     renderCedearsTabla();
-  }).catch(function(){
-    cdSetStatus('No se pudo actualizar (fuente no disponible en este momento).');
+    if(falloTodos)cdSetStatus('No se pudo conectar con data912.com — revisá la consola del navegador (F12) para el detalle del error (posible bloqueo CORS/red).');
+  }).catch(function(e){
+    console.error('[CEDEARs] error inesperado',e);
+    cdSetStatus('No se pudo actualizar (error inesperado, ver consola).');
   });
 }
 function renderCedearsTabla(){
   var tbody=document.getElementById('cd-tbody');if(!tbody)return;
   var mepEl=document.getElementById('cd-mep');if(mepEl)mepEl.textContent=cdData.mep?fmtN(cdData.mep,'$'):'—';
   var cclEl=document.getElementById('cd-ccl');if(cclEl)cclEl.textContent=cdData.ccl?fmtN(cdData.ccl,'$'):'—';
+  var sinConexion=Object.keys(cdData.precios.cedear).length===0&&Object.keys(cdData.precios.usa).length===0;
+  if(sinConexion){
+    tbody.innerHTML='<tr><td colspan="7" class="empty">No se pudieron traer cotizaciones de data912.com. Abrí la consola del navegador (F12 → pestaña Console) y contame qué error aparece — así lo ajustamos.</td></tr>';
+    return;
+  }
   var enVivo=cdEnHorarioRueda();
   var badgePrecio='<span class="badge" style="background:'+(enVivo?'#085041':'#333')+';color:'+(enVivo?'#9FE1CB':'#aaa')+';margin-left:6px">'+(enVivo?'EN VIVO':'CIERRE')+'</span>';
   var hRows='';
