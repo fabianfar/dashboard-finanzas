@@ -731,6 +731,46 @@ db.ref('finanzas/state').once('value').then(function(snap) {
   </div>
 </div>
 
+<!-- CEDEARS -->
+<div class="section" id="tab-cedears">
+  <div class="card" style="display:flex;gap:32px;align-items:center;flex-wrap:wrap">
+    <div>
+      <div class="metric-label">Dólar MEP</div>
+      <div class="metric-value savings" id="cd-mep">—</div>
+    </div>
+    <div>
+      <div class="metric-label">Dólar CCL</div>
+      <div class="metric-value" id="cd-ccl">—</div>
+    </div>
+    <div style="margin-left:auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <span id="cd-status" style="font-size:11px;color:#666">—</span>
+      <button class="btn btn-sm" id="btn-refresh-cedears">↻ Actualizar</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;overflow-x:auto">
+    <table id="cd-table">
+      <thead><tr>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:left;border-bottom:0.5px solid #333;white-space:nowrap">CEDEAR</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:right;border-bottom:0.5px solid #333;white-space:nowrap">Ratio</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:right;border-bottom:0.5px solid #333;white-space:nowrap">Precio CEDEAR (ARS)</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:right;border-bottom:0.5px solid #333;white-space:nowrap">Precio USA (USD)</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:right;border-bottom:0.5px solid #333;white-space:nowrap">Dólar implícito</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:right;border-bottom:0.5px solid #333;white-space:nowrap">vs MEP</th>
+        <th style="padding:10px 12px;font-size:11px;color:#aaa;font-weight:500;text-align:center;border-bottom:0.5px solid #333;white-space:nowrap">Señal</th>
+      </tr></thead>
+      <tbody id="cd-tbody"><tr><td colspan="7" class="empty">Cargando cotizaciones…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="background:#1a1a00;border-color:#444">
+    <p style="font-size:12px;color:#888;line-height:1.6">
+      <strong style="color:#aaa">Cómo se calcula:</strong> Dólar implícito = Precio CEDEAR (ARS) × Ratio ÷ Precio de la acción en USA (USD). La señal compara ese implícito contra el dólar MEP con una banda de tolerancia de ±5%: 🟢 más de 5% por debajo (CEDEAR barato en dólares), 🟡 dentro de la banda (en línea), 🔴 más de 5% por encima (CEDEAR caro en dólares).<br>
+      Fuente: <a href="https://data912.com" target="_blank" style="color:#378ADD">data912.com</a> (dato público sin login, con demora aproximada de hasta 2hs respecto al mercado — no es tick a tick). Fuera del horario de rueda se muestra el último cierre disponible. Esto es informativo y no constituye asesoramiento financiero.
+    </p>
+  </div>
+</div>
+
 <!-- FLUJO DE FONDOS -->
 <div class="section" id="tab-flujo" style="padding:0;overflow:hidden">
   <div style="position:relative;width:100%;height:calc(100vh - 58px)">
@@ -996,7 +1036,7 @@ function bootstrapApp() {
 
 
 // TABS
-var TABS=[{id:'resumen',label:'Resumen'},{id:'estadisticas',label:'Estadisticas'},{id:'transacciones',label:'Transacciones'},{id:'tarjetas',label:'Tarjetas'},{id:'agenda',label:'Agenda de Pagos'},{id:'inversiones',label:'Inversiones'},{id:'presupuesto',label:'Presupuesto'},{id:'metas',label:'Metas'},{id:'deudas',label:'Deudas'},{id:'analisis',label:'Análisis Bursátil'},{id:'flujo',label:'Flujo de Fondos'}];
+var TABS=[{id:'resumen',label:'Resumen'},{id:'estadisticas',label:'Estadisticas'},{id:'transacciones',label:'Transacciones'},{id:'tarjetas',label:'Tarjetas'},{id:'agenda',label:'Agenda de Pagos'},{id:'inversiones',label:'Inversiones'},{id:'presupuesto',label:'Presupuesto'},{id:'metas',label:'Metas'},{id:'deudas',label:'Deudas'},{id:'analisis',label:'Análisis Bursátil'},{id:'cedears',label:'CEDEARs'},{id:'flujo',label:'Flujo de Fondos'}];
 function buildTabs(){
   var c=document.getElementById('tabs-container');var h='';
   for(var i=0;i<TABS.length;i++)h+='<button class="tab'+(TABS[i].id===activeTab?' active':'')+'" data-tab="'+TABS[i].id+'">'+TABS[i].label+'</button>';
@@ -1013,6 +1053,7 @@ function showTab(t){
   if(t==='tarjetas')renderTarjetas();
   if(t==='inversiones')renderInversiones();
   if(t==='analisis')renderAnalisis();
+  if(t==='cedears')renderCedears();
   if(t==='agenda')renderAgenda();
   if(t==='presupuesto')renderBudgetProgress();
   if(t==='flujo'){var fr=document.getElementById('flujo-frame');if(fr&&!fr.dataset.loaded){fr.src='./flujo_fondos_bonos_ons.html';fr.dataset.loaded='1';}}
@@ -1035,6 +1076,7 @@ function bindEvents(){
   document.getElementById('tc-stats-tabs').addEventListener('click',function(e){var btn=e.target.closest('[data-stab]');if(!btn)return;tcStatsTab=btn.dataset.stab;var stabs=document.querySelectorAll('.tc-stats-tab');for(var i=0;i<stabs.length;i++)stabs[i].classList.toggle('active',stabs[i].dataset.stab===tcStatsTab);renderTCStats();});
   document.getElementById('btn-add-inv').addEventListener('click',addInstrumento);
   document.getElementById('btn-refresh-cotz').addEventListener('click',function(){fetchCotizacionesCierre(true);});
+  document.getElementById('btn-refresh-cedears').addEventListener('click',fetchCedears);
   document.getElementById('btn-add-mov').addEventListener('click',addMovimiento);
   document.getElementById('inv-selector').addEventListener('change',function(e){selectedInv=+e.target.value;renderMovimientos();});
   document.getElementById('mov-cantidad').addEventListener('input',updateMovPreview);
@@ -1705,6 +1747,90 @@ function renderInversiones(){
     if(ctxS)charts['csug']=new Chart(ctxS,{type:'doughnut',data:{labels:CARTERA_SUG.map(function(c){return c.nombre;}),datasets:[{data:CARTERA_SUG.map(function(c){return c.pctSug;}),backgroundColor:CARTERA_SUG.map(function(c){return c.color;}),borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
   },150);
 }
+
+// CEDEARS — comparador vs dolar MEP (fuente: data912.com)
+var CEDEAR_LIST=[
+  {t:'AAPLD',us:'AAPL',ratio:20,nombre:'Apple Inc.'},
+  {t:'MSFTD',us:'MSFT',ratio:20,nombre:'Microsoft Corp.'},
+  {t:'GOOGLD',us:'GOOGL',ratio:58,nombre:'Alphabet Inc. (Cl. A)'},
+  {t:'NVDAD',us:'NVDA',ratio:24,nombre:'NVIDIA Corp.'},
+  {t:'AMZND',us:'AMZN',ratio:34,nombre:'Amazon.com Inc.'},
+  {t:'MELID',us:'MELI',ratio:2,nombre:'Mercadolibre Inc.'},
+  {t:'KOD',us:'KO',ratio:8,nombre:'Coca-Cola Co.'}
+];
+var CD_BANDA=0.05; // banda de tolerancia del semaforo: +/-5% sobre el dolar MEP
+var cdData={mep:null,ccl:null,precios:{cedear:{},usa:{}},horaFetch:null};
+
+function cdEnHorarioRueda(){
+  var now=new Date();var day=now.getDay();if(day<1||day>5)return false;
+  var mins=now.getHours()*60+now.getMinutes();
+  return mins>=11*60&&mins<=17*60;
+}
+function cdSetStatus(msg){var st=document.getElementById('cd-status');if(st)st.textContent=msg;}
+function cdExtraerValor(raw){
+  var obj=raw;if(Array.isArray(raw))obj=raw[0];if(!obj)return null;
+  var candidatos=['c','close','venta','ask','v','value','price'];
+  for(var i=0;i<candidatos.length;i++)if(typeof obj[candidatos[i]]==='number'&&obj[candidatos[i]]>0)return obj[candidatos[i]];
+  return null;
+}
+function cdExtraerPrecio(it){
+  var candidatos=['c','close','px_bid','px_ask','last'];
+  for(var i=0;i<candidatos.length;i++)if(typeof it[candidatos[i]]==='number'&&it[candidatos[i]]>0)return it[candidatos[i]];
+  return null;
+}
+function fetchCedears(){
+  cdSetStatus('Actualizando cotizaciones…');
+  Promise.all([
+    fetch('https://data912.com/live/mep').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
+    fetch('https://data912.com/live/ccl').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
+    fetch('https://data912.com/live/arg_cedears').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];}),
+    fetch('https://data912.com/live/usa_stocks').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})
+  ]).then(function(res){
+    var cedearsArr=res[2],usaArr=res[3];
+    cdData.mep=cdExtraerValor(res[0]);
+    cdData.ccl=cdExtraerValor(res[1]);
+    var mapaCedear={};if(Array.isArray(cedearsArr))for(var i=0;i<cedearsArr.length;i++){var it=cedearsArr[i];if(it&&it.symbol)mapaCedear[String(it.symbol).toUpperCase()]=cdExtraerPrecio(it);}
+    var mapaUsa={};if(Array.isArray(usaArr))for(var j=0;j<usaArr.length;j++){var it2=usaArr[j];if(it2&&it2.symbol)mapaUsa[String(it2.symbol).toUpperCase()]=cdExtraerPrecio(it2);}
+    cdData.precios={cedear:mapaCedear,usa:mapaUsa};
+    cdData.horaFetch=new Date();
+    renderCedearsTabla();
+  }).catch(function(){
+    cdSetStatus('No se pudo actualizar (fuente no disponible en este momento).');
+  });
+}
+function renderCedearsTabla(){
+  var tbody=document.getElementById('cd-tbody');if(!tbody)return;
+  var mepEl=document.getElementById('cd-mep');if(mepEl)mepEl.textContent=cdData.mep?fmtN(cdData.mep,'$'):'—';
+  var cclEl=document.getElementById('cd-ccl');if(cclEl)cclEl.textContent=cdData.ccl?fmtN(cdData.ccl,'$'):'—';
+  var enVivo=cdEnHorarioRueda();
+  var badgePrecio='<span class="badge" style="background:'+(enVivo?'#085041':'#333')+';color:'+(enVivo?'#9FE1CB':'#aaa')+';margin-left:6px">'+(enVivo?'EN VIVO':'CIERRE')+'</span>';
+  var hRows='';
+  for(var i=0;i<CEDEAR_LIST.length;i++){
+    var c=CEDEAR_LIST[i];
+    var pCedear=cdData.precios.cedear[c.t];
+    var pUsa=cdData.precios.usa[c.us];
+    var implicito=null,gap=null,senal='<span class="badge" style="background:#333;color:#888">Sin datos</span>';
+    if(pCedear&&pUsa&&cdData.mep){
+      implicito=(pCedear*c.ratio)/pUsa;
+      gap=(implicito-cdData.mep)/cdData.mep;
+      if(gap<=-CD_BANDA)senal='<span class="badge" style="background:#085041;color:#9FE1CB">🟢 Barato</span>';
+      else if(gap>=CD_BANDA)senal='<span class="badge" style="background:#4A1B0C;color:#F0997B">🔴 Caro</span>';
+      else senal='<span class="badge" style="background:#3a3a1a;color:#EACB6B">🟡 En línea</span>';
+    }
+    hRows+='<tr>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e"><strong>'+c.t+'</strong><div style="font-size:11px;color:#666">'+c.nombre+'</div></td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+c.ratio+':1</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right;white-space:nowrap">'+(pCedear?fmtN(pCedear,'$'):'—')+badgePrecio+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+(pUsa?fmtN(pUsa,'US$'):'—')+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+(implicito?fmtN(implicito,'$'):'—')+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right;'+(gap!==null?(gap>0?'color:#F0997B':'color:#9FE1CB'):'color:#666')+'">'+(gap!==null?((gap>=0?'+':'')+(gap*100).toFixed(1)+'%'):'—')+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:center">'+senal+'</td>'
+      +'</tr>';
+  }
+  tbody.innerHTML=hRows||'<tr><td colspan="7" class="empty">No hay tickers cargados</td></tr>';
+  if(cdData.horaFetch)cdSetStatus((enVivo?'Actualizado ':'Último dato — ')+pad(cdData.horaFetch.getHours())+':'+pad(cdData.horaFetch.getMinutes()));
+}
+function renderCedears(){fetchCedears();}
 
 // RESUMEN
 function renderSummary(){
