@@ -766,7 +766,7 @@ db.ref('finanzas/state').once('value').then(function(snap) {
   <div class="card" style="background:#1a1a00;border-color:#444">
     <p style="font-size:12px;color:#888;line-height:1.6">
       <strong style="color:#aaa">Cómo se calcula:</strong> Dólar implícito = Precio CEDEAR en pesos × Ratio ÷ Precio de la acción en USA (USD). La señal compara ese implícito contra el dólar MEP con una banda de tolerancia de ±5%: 🟢 más de 5% por debajo (CEDEAR barato en dólares), 🟡 dentro de la banda (en línea), 🔴 más de 5% por encima (CEDEAR caro en dólares).<br>
-      <strong style="color:#aaa">Nota:</strong> se usa el ticker del CEDEAR en pesos (ej. AAPL), no el sufijo "D" (ej. AAPLD), que cotiza directo en dólares MEP y es otro instrumento.<br>
+      <strong style="color:#aaa">Nota:</strong> se usa el ticker del CEDEAR en pesos (ej. AAPL), no el sufijo "D" (ej. AAPLD), que cotiza directo en dólares MEP y es otro instrumento. Para ETFs (SPY, QQQ, DIA) el panel de acciones de EEUU no siempre trae dato — en esos casos (marcados con *) se usa el precio del propio ticker "D" del CEDEAR como referencia en dólares.<br>
       Fuente: <a href="https://data912.com" target="_blank" style="color:#378ADD">data912.com</a> (dato público sin login, con demora aproximada de hasta 2hs respecto al mercado — no es tick a tick). Fuera del horario de rueda se muestra el último cierre disponible. Esto es informativo y no constituye asesoramiento financiero.
     </p>
   </div>
@@ -1693,6 +1693,7 @@ function renderCarteraComparacion(){
 
 // COTIZACIONES DE CIERRE (data912.com — fuente publica, sin login)
 var DATA912_PANELS=['arg_bonds','arg_notes','arg_corp','arg_cedears','arg_stocks'];
+var CAT_BONO_100=['Letra (LECAP)','BONCAP','Bono CER','Bono Soberano','Bono Linked','Obligacion Negociable']; // instrumentos cotizados por lamina de 100 v/n
 function esDiaHabil(d){var day=d.getDay();return day>=1&&day<=5;}
 function debeActualizarCotizaciones(){
   var now=new Date();
@@ -1717,8 +1718,16 @@ function fetchCotizacionesCierre(forzar){
     }
     var hoy=todayStr();var actualizados=0;
     for(var k=0;k<state.instrumentos.length;k++){
-      var inv=state.instrumentos[k];var tk=(inv.ticker||'').toUpperCase();
-      if(mapa[tk]!==undefined){inv.cotizacion=mapa[tk];inv.cotzAuto=true;inv.cotzFecha=hoy;actualizados++;}
+      var inv=state.instrumentos[k];var tkBase=(inv.ticker||'').toUpperCase();if(!tkBase)continue;
+      var esBono=CAT_BONO_100.indexOf(inv.cat)!==-1;
+      // Para instrumentos en USD, el ticker cotiza en el segmento dolar con sufijo "D" (ej. AE38 -> AE38D)
+      var tkBuscar=(inv.moneda==='USD'&&tkBase.slice(-1)!=='D')?tkBase+'D':tkBase;
+      var valor=mapa[tkBuscar];
+      if(valor===undefined&&tkBuscar!==tkBase)valor=mapa[tkBase]; // fallback al ticker sin D si no hay dato en D
+      if(valor!==undefined){
+        if(esBono)valor=valor/100; // la fuente cotiza bonos/letras por lamina de 100 v/n
+        inv.cotizacion=valor;inv.cotzAuto=true;inv.cotzFecha=hoy;actualizados++;
+      }
     }
     state.cotizacionesUltFetch=hoy;
     saveState();
@@ -1838,6 +1847,11 @@ function renderCedearsTabla(){
     var c=CEDEAR_LIST[i];
     var pCedear=cdData.precios.cedear[c.t];
     var pUsa=cdData.precios.usa[c.us];
+    var viaD=false;
+    if(!pUsa){ // el panel de acciones USA no siempre cubre ETFs (SPY, QQQ, DIA); usamos el propio ticker "D" del CEDEAR, que ya cotiza en USD
+      var pD=cdData.precios.cedear[c.t+'D'];
+      if(pD){pUsa=pD;viaD=true;}
+    }
     var implicito=null,gap=null,senal='<span class="badge" style="background:#333;color:#888">Sin datos</span>';
     if(pCedear&&pUsa&&cdData.mep){
       implicito=(pCedear*c.ratio)/pUsa;
@@ -1850,7 +1864,7 @@ function renderCedearsTabla(){
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e"><strong>'+c.t+'</strong><div style="font-size:11px;color:#666">'+c.nombre+'</div></td>'
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+c.ratio+':1</td>'
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right;white-space:nowrap">'+(pCedear?fmtN(pCedear,'$'):'—')+badgePrecio+'</td>'
-      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+(pUsa?fmtN(pUsa,'US$'):'—')+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+(pUsa?fmtN(pUsa,'US$'):'—')+(viaD?' <span style="color:#666;font-size:10px" title="Sin dato en panel de acciones USA; se usa el precio del CEDEAR en su segmento dólar (ticker+D)">*</span>':'')+'</td>'
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right">'+(implicito?fmtN(implicito,'$'):'—')+'</td>'
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:right;'+(gap!==null?(gap>0?'color:#F0997B':'color:#9FE1CB'):'color:#666')+'">'+(gap!==null?((gap>=0?'+':'')+(gap*100).toFixed(1)+'%'):'—')+'</td>'
       +'<td style="padding:10px 12px;border-bottom:0.5px solid #1e1e1e;text-align:center">'+senal+'</td>'
