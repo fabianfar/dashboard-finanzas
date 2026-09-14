@@ -766,7 +766,7 @@ db.ref('finanzas/state').once('value').then(function(snap) {
   <div class="card" style="background:#1a1a00;border-color:#444">
     <p style="font-size:12px;color:#888;line-height:1.6">
       <strong style="color:#aaa">Cómo se calcula:</strong> Dólar implícito = Precio CEDEAR en pesos × Ratio ÷ Precio de la acción en USA (USD). La señal compara ese implícito contra el dólar MEP con una banda de tolerancia de ±5%: 🟢 más de 5% por debajo (CEDEAR barato en dólares), 🟡 dentro de la banda (en línea), 🔴 más de 5% por encima (CEDEAR caro en dólares).<br>
-      <strong style="color:#aaa">Nota:</strong> se usa el ticker del CEDEAR en pesos (ej. AAPL), no el sufijo "D" (ej. AAPLD), que cotiza directo en dólares MEP y es otro instrumento. Para ETFs (SPY, QQQ, DIA) el panel de acciones de EEUU no siempre trae dato — en esos casos (marcados con *) se usa el precio del propio ticker "D" del CEDEAR como referencia en dólares.<br>
+      <strong style="color:#aaa">Nota:</strong> se usa el ticker del CEDEAR en pesos (ej. AAPL), no el sufijo "D" (ej. AAPLD), que cotiza directo en dólares MEP y es otro instrumento. Para ETFs (SPY, QQQ, DIA) el panel de acciones de EEUU no siempre trae dato; se intenta usar el precio del propio ticker "D" (marcado con *), pero si ese dato es poco fiable (baja liquidez) se descarta y se muestra "Sin datos" en vez de un número erróneo.<br>
       Fuente: <a href="https://data912.com" target="_blank" style="color:#378ADD">data912.com</a> (dato público sin login, con demora aproximada de hasta 2hs respecto al mercado — no es tick a tick). Fuera del horario de rueda se muestra el último cierre disponible. Esto es informativo y no constituye asesoramiento financiero.
     </p>
   </div>
@@ -1848,9 +1848,13 @@ function renderCedearsTabla(){
     var pCedear=cdData.precios.cedear[c.t];
     var pUsa=cdData.precios.usa[c.us];
     var viaD=false;
-    if(!pUsa){ // el panel de acciones USA no siempre cubre ETFs (SPY, QQQ, DIA); usamos el propio ticker "D" del CEDEAR, que ya cotiza en USD
+    if(!pUsa){ // el panel de acciones USA no siempre cubre ETFs (SPY, QQQ, DIA); probamos el propio ticker "D" del CEDEAR, que deberia cotizar en USD
       var pD=cdData.precios.cedear[c.t+'D'];
-      if(pD){pUsa=pD;viaD=true;}
+      if(pD&&pCedear&&cdData.mep){
+        var chequeo=(pCedear*c.ratio)/pD;
+        // si el implicito resultante esta muy lejos del MEP, el dato de ese ticker D es poco fiable (baja liquidez) — se descarta
+        if(chequeo>cdData.mep*0.5&&chequeo<cdData.mep*2){pUsa=pD;viaD=true;}
+      }
     }
     var implicito=null,gap=null,senal='<span class="badge" style="background:#333;color:#888">Sin datos</span>';
     if(pCedear&&pUsa&&cdData.mep){
