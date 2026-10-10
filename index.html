@@ -883,8 +883,13 @@ function saldoPendiente(tcId){
   var tot=0;for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.tcId===tcId&&!c.cancelado)tot+=Math.max(0,c.cuotas-c.pagadas)*(c.monto/c.cuotas);}return tot;
 }
 function saldoProxVenc(tcObj){
-  var fechaCierre=nextDate(tcObj.fechaCierre);var tot=0;
-  for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.tcId!==tcObj.id||c.cancelado||!c.fecha||c.fecha>fechaCierre)continue;if(c.cuotas===1)tot+=c.monto;else if(c.pagadas<c.cuotas)tot+=c.monto/c.cuotas;}
+  var V=proxVencTC(tcObj);var tot=0;
+  for(var i=0;i<state.consumos.length;i++){
+    var c=state.consumos[i];if(c.tcId!==tcObj.id||c.cancelado||!c.fecha)continue;
+    var pv=pvConsumo(c,tcObj);if(!pv)continue;var n=monthsBetween(pv,V)+1;
+    if(c.cuotas===1){if(n>=1)tot+=c.monto;}
+    else if(n>=1&&n<=c.cuotas&&n>c.pagadas)tot+=c.monto/c.cuotas;
+  }
   for(var j=0;j<state.recurrentes.length;j++){var rObj=state.recurrentes[j];if(rObj.tcId!==tcObj.id)continue;tot+=getRecMonto(rObj);}
   return Math.round(tot);
 }
@@ -1029,6 +1034,7 @@ function bootstrapApp() {
   initBudgetForm();
   populateMonthFilter();
   buildTabs();
+  migrarPrimerVenc();
   renderAll();
   bindEvents();
   checkCierresAuto();
@@ -1114,37 +1120,115 @@ function editTarjetaFechas(id){
   var tc=null;for(var i=0;i<state.tarjetas.length;i++)if(state.tarjetas[i].id===id){tc=state.tarjetas[i];break;}if(!tc)return;
   var card=document.querySelector('[data-sel="'+id+'"]');if(card)card=card.closest('.tc-card');if(!card)return;
   card.innerHTML='<div class="tc-name">'+tc.nombre+'</div><div style="margin-top:10px"><label>Nueva fecha de cierre</label><input type="date" id="edtc-c-'+id+'" value="'+(tc.fechaCierre||'')+'" style="margin-bottom:8px"><label>Nueva fecha de vencimiento</label><input type="date" id="edtc-v-'+id+'" value="'+(tc.fechaVenc||'')+'"></div><div class="tc-actions" style="margin-top:12px"><button class="btn btn-sm primary" id="edtc-save-'+id+'">Guardar</button><button class="btn btn-sm" id="edtc-cancel-'+id+'">Cancelar</button></div>';
-  document.getElementById('edtc-save-'+id).addEventListener('click',function(){var c=document.getElementById('edtc-c-'+id).value;var v=document.getElementById('edtc-v-'+id).value;if(!c||!v){alert('Completa ambas fechas');return;}tc.fechaCierre=c;tc.fechaVenc=v;saveState();renderTarjetas();});
+  document.getElementById('edtc-save-'+id).addEventListener('click',function(){var c=document.getElementById('edtc-c-'+id).value;var v=document.getElementById('edtc-v-'+id).value;if(!c||!v){alert('Completa ambas fechas');return;}if(guardarFechasTarjeta(tc,c,v))renderTarjetas();});
   document.getElementById('edtc-cancel-'+id).addEventListener('click',function(){renderTarjetas();});
 }
-function cierrePrevioAVenc(proxVenc,diaOriginalCierre){
-  var vd=new Date(proxVenc+'T00:00:00');
-  var cp=new Date(vd.getFullYear(),vd.getMonth()-1,diaOriginalCierre);
-  return cp.getFullYear()+'-'+pad(cp.getMonth()+1)+'-'+pad(cp.getDate());
+// ===== CICLOS DE TARJETA (cierre / vencimiento) =====
+// Cada consumo guarda su "primerVenc" (vencimiento de la 1ra cuota) al cargarse.
+// Cambiar las fechas de la tarjeta (algo normal cada mes) solo afecta a consumos nuevos.
+function hoyLocal(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parseD(s){return new Date(s+'T00:00:00');}
+function addMonths(s,n,dia){
+  var d=parseD(s);var dd=dia||d.getDate();
+  var t=new Date(d.getFullYear(),d.getMonth()+n,1);
+  var ult=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
+  t.setDate(Math.min(dd,ult));
+  return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
 }
-function getPeriodoConsumo(co,tc){
-  if(!tc||!tc.fechaCierre||!tc.fechaVenc||!co.fecha)return'';
-  var dC=new Date(tc.fechaCierre+'T00:00:00').getDate();
-  var dV=new Date(tc.fechaVenc+'T00:00:00').getDate();
-  var fc=new Date(co.fecha+'T00:00:00');
-  var proxC=new Date(fc.getFullYear(),fc.getMonth(),dC);
-  if(proxC<=fc)proxC=new Date(fc.getFullYear(),fc.getMonth()+1,dC);
-  var primerV=new Date(proxC.getFullYear(),proxC.getMonth()+1,dV);
-  return primerV.getFullYear()+'-'+pad(primerV.getMonth()+1)+'-'+pad(primerV.getDate());
+function monthsBetween(a,b){var x=parseD(a),y=parseD(b);return (y.getFullYear()-x.getFullYear())*12+(y.getMonth()-x.getMonth());}
+function getTC(id){for(var i=0;i<state.tarjetas.length;i++)if(state.tarjetas[i].id===id)return state.tarjetas[i];return null;}
+// Ciclo "ancla": el cierre cargado y el vencimiento que le corresponde (el primero posterior al cierre)
+function cicloAncla(tc){
+  var c=tc.fechaCierre,v=tc.fechaVenc;var dV=parseD(v).getDate();
+  var gap=(parseD(v)-parseD(c))/86400000;
+  if(gap>0&&gap<=45)return{c:c,v:v};
+  var cand=addMonths(c,0,dV);if(cand<=c)cand=addMonths(c,1,dV);
+  return{c:c,v:cand};
+}
+// Ciclo al que pertenece una compra: primer cierre posterior a la fecha (compra en el dia de cierre va al ciclo siguiente)
+function cicloDeFecha(tc,fecha){
+  var a=cicloAncla(tc);var dC=parseD(a.c).getDate(),dV=parseD(a.v).getDate();
+  var k=monthsBetween(a.c,fecha);var g=0;
+  while(addMonths(a.c,k,dC)<=fecha&&g++<600)k++;
+  while(addMonths(a.c,k-1,dC)>fecha&&g++<1200)k--;
+  return{cierre:addMonths(a.c,k,dC),venc:addMonths(a.v,k,dV)};
+}
+function primerVencDe(tc,fecha){if(!tc||!tc.fechaCierre||!tc.fechaVenc||!fecha)return'';return cicloDeFecha(tc,fecha).venc;}
+function pvConsumo(co,tc){return co.primerVenc||primerVencDe(tc,co.fecha);}
+function getPeriodoConsumo(co,tc){return pvConsumo(co,tc)||'';}
+function migrarPrimerVenc(){
+  var ch=false;
+  for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.primerVenc||!c.fecha)continue;var pv=primerVencDe(getTC(c.tcId),c.fecha);if(pv){c.primerVenc=pv;ch=true;}}
+  if(ch)saveState();
+}
+// Proximo vencimiento: el de la fecha cargada (o su estimacion mensual) que todavia no se cerro
+function proxVencTC(tc){
+  var v=nextDate(tc.fechaVenc);var d=parseD(tc.fechaVenc).getDate();var g=0;
+  while(tc.lastCierre&&v<=tc.lastCierre&&g++<24)v=addMonths(v,1,d);
+  return v;
+}
+// Vencimientos ya cumplidos (<= hoy) y sin cerrar, segun la fecha de vencimiento cargada
+function vencsPendientes(tc){
+  var out=[];if(!tc||!tc.fechaVenc)return out;
+  var hoy=hoyLocal();var d=parseD(tc.fechaVenc).getDate();var v=tc.fechaVenc;var i=0;
+  while(v<=hoy&&i<120){if(!tc.lastCierre||v>tc.lastCierre)out.push(v);i++;v=addMonths(tc.fechaVenc,i,d);}
+  return out;
+}
+// Lleva los consumos al estado que corresponde tras el vencimiento V (idempotente: no cuenta dos veces)
+function aplicarVenc(tc,V,dry){
+  var c1=0,cC=0;
+  for(var j=0;j<state.consumos.length;j++){
+    var c=state.consumos[j];if(c.tcId!==tc.id||c.cancelado||!c.fecha)continue;
+    var pv=pvConsumo(c,tc);if(!pv)continue;
+    var n=monthsBetween(pv,V)+1;if(n<1)continue;
+    if(c.cuotas===1){c1++;if(!dry)c.cancelado=true;}
+    else{var obj=Math.min(c.cuotas,n);if(c.pagadas<obj){cC+=obj-c.pagadas;if(!dry)c.pagadas=obj;}}
+  }
+  return{c1:c1,cC:cC};
+}
+function registrarCierre(tc,V,r){
+  if(!tc.lastCierre||V>tc.lastCierre)tc.lastCierre=V;
+  tc.lastCierreInfo={venc:V,c1:r.c1,cC:r.cC,at:hoyLocal()};
+  saveState();renderTarjetas();if(selectedTC===tc.id)renderConsumosSection();
 }
 function cierrePeriodo(tcId,esAuto){
-  var tc=null;for(var i=0;i<state.tarjetas.length;i++)if(state.tarjetas[i].id===tcId){tc=state.tarjetas[i];break;}if(!tc)return;
-  var proxVenc=nextDate(tc.fechaVenc);var hoy=todayStr();
-  if(proxVenc>hoy){if(!esAuto)alert('El vencimiento aun no llego ('+fmtDate(proxVenc)+')');return;}
-  if(tc.lastCierre&&tc.lastCierre===proxVenc){if(!esAuto)alert('El cierre para este vencimiento ya fue procesado.');return;}
-  var diaOriginalCierre=new Date(tc.fechaCierre+'T00:00:00').getDate();
-  var fechaCierre=cierrePrevioAVenc(proxVenc,diaOriginalCierre);var cnt1=0,cntC=0;
-  for(var j=0;j<state.consumos.length;j++){var c=state.consumos[j];if(c.tcId!==tcId||c.cancelado||!c.fecha||c.fecha>fechaCierre)continue;if(c.cuotas===1){c.cancelado=true;cnt1++;}else if(c.pagadas<c.cuotas){c.pagadas++;cntC++;}}
-  tc.lastCierre=proxVenc;saveState();
-  if(!esAuto)alert('Cierre procesado.\nPagos unicos cancelados: '+cnt1+'\nCuotas registradas: '+cntC);
-  renderTarjetas();if(selectedTC===tcId)renderConsumosSection();
+  var tc=getTC(tcId);if(!tc)return;
+  var pend=vencsPendientes(tc);
+  if(!pend.length){
+    if(esAuto)return;
+    if(!tc.lastCierre){alert('No hay vencimientos pendientes. Proximo vencimiento: '+fmtDate(proxVencTC(tc)));return;}
+    var dr=aplicarVenc(tc,tc.lastCierre,true);
+    if(!dr.c1&&!dr.cC){alert('Todo al dia. Ultimo cierre procesado: '+fmtDate(tc.lastCierre)+'.\nProximo vencimiento: '+fmtDate(proxVencTC(tc))+'.');return;}
+    if(!confirm('Hay desfasajes respecto del cierre del '+fmtDate(tc.lastCierre)+':\n'+dr.cC+' cuota(s) a registrar y '+dr.c1+' pago(s) unico(s) a cancelar.\n\nSincronizar ahora?'))return;
+    registrarCierre(tc,tc.lastCierre,aplicarVenc(tc,tc.lastCierre,false));return;
+  }
+  var V=pend[pend.length-1];var dry=aplicarVenc(tc,V,true);
+  if(!esAuto&&!confirm('Vencimiento del '+fmtDate(V)+(pend.length>1?' (hay '+pend.length+' vencimientos sin cerrar; se cierra el ultimo)':'')+'.\nSe registraran '+dry.cC+' cuota(s) y se cancelaran '+dry.c1+' pago(s) unico(s).\n\nCerrar el periodo?'))return;
+  var r=aplicarVenc(tc,V,false);registrarCierre(tc,V,r);
+  if(!esAuto)alert('Cierre procesado.\nPagos unicos cancelados: '+r.c1+'\nCuotas registradas: '+r.cC+'\n\nAhora podes actualizar las fechas de cierre y vencimiento con el boton Fechas.');
 }
 function checkCierresAuto(){for(var i=0;i<state.tarjetas.length;i++)cierrePeriodo(state.tarjetas[i].id,true);}
+// Guardar nuevas fechas: primero se cierra el vencimiento cumplido; si todavia no paso, se advierte
+function guardarFechasTarjeta(tc,c,v){
+  var pend=vencsPendientes(tc);
+  if(pend.length){
+    var V=pend[pend.length-1];var dry=aplicarVenc(tc,V,true);
+    if(!confirm('Antes de cambiar las fechas hay que cerrar el vencimiento del '+fmtDate(V)+'.\nSe registraran '+dry.cC+' cuota(s) y se cancelaran '+dry.c1+' pago(s) unico(s).\n\nCerrarlo y guardar las nuevas fechas?'))return false;
+    registrarCierre(tc,V,aplicarVenc(tc,V,false));
+  }else if(tc.fechaVenc>hoyLocal()&&monthsBetween(tc.fechaVenc,v)!==0){
+    if(!confirm('El vencimiento del '+fmtDate(tc.fechaVenc)+' todavia no paso ni esta cerrado.\nLo recomendable es esperar a que pase, cerrarlo y recien ahi actualizar ambas fechas.\n\nCambiar las fechas de todos modos? (los consumos ya cargados conservan su vencimiento)'))return false;
+  }
+  var cOld=tc.fechaCierre;
+  tc.fechaCierre=c;tc.fechaVenc=v;
+  // Consumos del ciclo en curso (posteriores al cierre anterior): se ajusta su 1er vencimiento a la fecha real que informa el banco
+  if(c>cOld&&(parseD(c)-parseD(cOld))/86400000<=45){
+    for(var i=0;i<state.consumos.length;i++){var co=state.consumos[i];
+      if(co.tcId!==tc.id||co.cancelado||!co.fecha||co.fecha<cOld||co.fecha>=c)continue;
+      var pv=primerVencDe(tc,co.fecha);if(pv)co.primerVenc=pv;}
+  }
+  saveState();return true;
+}
+
 
 function renderTarjetas(){
   var grid=document.getElementById('tc-cards-grid');
@@ -1152,19 +1236,19 @@ function renderTarjetas(){
   var hCards='';
   for(var i=0;i<state.tarjetas.length;i++){
     var tc=state.tarjetas[i];var saldo=saldoPendiente(tc.id);var sVenc=saldoProxVenc(tc);
-    var proxV=nextDate(tc.fechaVenc);var proxC=nextDate(tc.fechaCierre);
+    var proxV=proxVencTC(tc);var proxC=nextDate(tc.fechaCierre);var estV=tc.fechaVenc<hoyLocal();var estC=tc.fechaCierre<hoyLocal();
     var diasV=daysUntil(proxV);var diasC=daysUntil(proxC);var warnV=diasV<=5;var isSel=selectedTC===tc.id;
-    var yaV=proxV<=todayStr();var yaProc=tc.lastCierre&&tc.lastCierre===proxV;
+    var yaV=vencsPendientes(tc).length>0;var yaProc=!!tc.lastCierre;
     hCards+='<div class="tc-card'+(warnV?' warn-venc':'')+(isSel?' selected':'')+'">'
       +'<div class="tc-name">'+tc.nombre+'</div>'+(tc.banco?'<div class="tc-meta">'+tc.banco+'</div>':'')
-      +'<div class="tc-meta" style="margin-top:6px">Cierre: <strong>'+fmtDate(proxC)+'</strong><span class="dias-badge '+(diasC<=5?'badge-warn':'badge-ok')+'">'+diasC+' dias</span></div>'
-      +'<div class="tc-meta">Vence: <strong>'+fmtDate(proxV)+'</strong><span class="dias-badge '+(warnV?'badge-warn':'badge-ok')+'">'+diasV+' dias</span></div>'
+      +'<div class="tc-meta" style="margin-top:6px">Cierre'+(estC?' (estimado)':'')+': <strong>'+fmtDate(proxC)+'</strong><span class="dias-badge '+(diasC<=5?'badge-warn':'badge-ok')+'">'+diasC+' dias</span></div>'
+      +'<div class="tc-meta">Vence'+(estV?' (estimado)':'')+': <strong>'+fmtDate(proxV)+'</strong><span class="dias-badge '+(warnV?'badge-warn':'badge-ok')+'">'+diasV+' dias</span></div>'
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">'
       +'<div><div style="font-size:11px;color:#aaa;margin-bottom:2px">Saldo pendiente total</div><div style="font-size:18px;font-weight:500;color:#D85A30">'+fmtS(saldo)+'</div></div>'
       +'<div><div style="font-size:11px;color:#aaa;margin-bottom:2px">Proximo vencimiento</div><div style="font-size:18px;font-weight:500;color:#EF9F27">'+fmtS(sVenc)+'</div></div>'
       +'</div>'
-      +(yaV&&!yaProc?'<div style="font-size:12px;color:#FAC775;margin-top:6px;background:#2a1a00;border-radius:6px;padding:6px 8px">Vencimiento pendiente de procesar</div>':'')
-      +(yaProc?'<div style="font-size:12px;color:#9FE1CB;margin-top:6px;background:#001a0a;border-radius:6px;padding:6px 8px">Ultimo cierre: '+fmtDate(tc.lastCierre)+'</div>':'')
+      +(yaV?'<div style="font-size:12px;color:#FAC775;margin-top:6px;background:#2a1a00;border-radius:6px;padding:6px 8px">Vencimiento pendiente de procesar</div>':'')
+      +(yaProc&&!yaV?'<div style="font-size:12px;color:#9FE1CB;margin-top:6px;background:#001a0a;border-radius:6px;padding:6px 8px">Ultimo cierre: '+fmtDate(tc.lastCierre)+(tc.lastCierreInfo?' &middot; '+tc.lastCierreInfo.cC+' cuota(s) registradas'+(tc.lastCierreInfo.c1?', '+tc.lastCierreInfo.c1+' pago(s) unico(s) cancelados':''):'')+(estV||estC?'<br>Fechas estimadas: actualiza cierre y vencimiento con el boton Fechas cuando el banco los publique.':'')+'</div>':'')
       +'<div class="tc-actions"><button class="btn btn-sm primary" data-sel="'+tc.id+'">Ver consumos</button><button class="btn btn-sm btn-info" data-edittc="'+tc.id+'">Fechas</button><button class="btn btn-sm btn-warn" data-cierre="'+tc.id+'">Cerrar periodo</button><button class="btn btn-sm btn-danger" data-deltc="'+tc.id+'">Eliminar</button></div></div>';
   }
   grid.innerHTML=hCards;
@@ -1193,7 +1277,7 @@ function addConsumo(){
   var monto=parseFloat(document.getElementById('co-monto').value);
   if(!desc||!fecha||!monto||monto<=0){alert('Completa todos los campos');return;}
   if(tipo==='recurrente'){state.recurrentes.push({id:Date.now(),tcId:+selectedTC,desc:String(desc),cat:String(cat),montoBase:monto,historial:[{fecha:String(fecha),monto:monto}]});}
-  else{var cuotas=parseInt(document.getElementById('co-cuotas').value)||1;var pagadas=Math.min(parseInt(document.getElementById('co-pagadas').value)||0,cuotas);state.consumos.push({id:Date.now(),tcId:+selectedTC,desc:desc,fecha:fecha,cat:cat,monto:monto,cuotas:cuotas,pagadas:pagadas});}
+  else{var cuotas=parseInt(document.getElementById('co-cuotas').value)||1;var pagadas=Math.min(parseInt(document.getElementById('co-pagadas').value)||0,cuotas);state.consumos.push({id:Date.now(),tcId:+selectedTC,desc:desc,fecha:fecha,cat:cat,monto:monto,cuotas:cuotas,pagadas:pagadas,primerVenc:primerVencDe(getTC(+selectedTC),fecha)});}
   document.getElementById('co-desc').value='';document.getElementById('co-monto').value='';document.getElementById('co-cuotas').value='1';document.getElementById('co-pagadas').value='0';document.getElementById('co-preview').textContent='';
   saveState();renderTarjetas();renderConsumos();renderRecurrentes();renderTCStats();
 }
@@ -1201,15 +1285,22 @@ function addConsumo(){
 function startEditConsumo(id){
   var cObj=null;for(var i=0;i<state.consumos.length;i++)if(state.consumos[i].id===id){cObj=state.consumos[i];break;}if(!cObj)return;
   var tbody=document.querySelector('#co-table tbody');var row=tbody.querySelector('tr[data-coid="'+id+'"]');if(!row)return;
-  row.classList.add('edit-row');
+  row.classList.add('edit-row');var tcE=getTC(cObj.tcId);var pv0=pvConsumo(cObj,tcE)||'';
   var catOpts='';for(var k=0;k<ALL_CATS.length;k++)catOpts+='<option'+(ALL_CATS[k]===cObj.cat?' selected':'')+'>'+ALL_CATS[k]+'</option>';
-  row.innerHTML='<td colspan="9" style="padding:10px"><div class="form-row four" style="margin-bottom:8px"><div><label>Descripcion</label><input id="ed-desc-'+id+'" value="'+cObj.desc+'"></div><div><label>Fecha</label><input type="date" id="ed-fecha-'+id+'" value="'+cObj.fecha+'"></div><div><label>Categoria</label><select id="ed-cat-'+id+'">'+catOpts+'</select></div><div><label>Monto total</label><input type="number" id="ed-monto-'+id+'" value="'+cObj.monto+'" min="0" step="0.01"></div></div><div class="form-row three" style="margin-bottom:8px"><div><label>Cuotas</label><input type="number" id="ed-cuotas-'+id+'" value="'+cObj.cuotas+'" min="1" max="60"></div><div><label>Cuotas pagadas</label><input type="number" id="ed-pagadas-'+id+'" value="'+cObj.pagadas+'" min="0"></div></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-sm primary" id="ed-save-'+id+'">Guardar</button><button class="btn btn-sm" id="ed-cancel-'+id+'">Cancelar</button></div></td>';
-  document.getElementById('ed-save-'+id).addEventListener('click',function(){cObj.desc=document.getElementById('ed-desc-'+id).value.trim()||cObj.desc;cObj.fecha=document.getElementById('ed-fecha-'+id).value||cObj.fecha;cObj.cat=document.getElementById('ed-cat-'+id).value;cObj.monto=parseFloat(document.getElementById('ed-monto-'+id).value)||cObj.monto;cObj.cuotas=parseInt(document.getElementById('ed-cuotas-'+id).value)||cObj.cuotas;cObj.pagadas=Math.min(parseInt(document.getElementById('ed-pagadas-'+id).value)||0,cObj.cuotas);saveState();renderTarjetas();renderConsumos();renderTCStats();});
+  row.innerHTML='<td colspan="9" style="padding:10px"><div class="form-row four" style="margin-bottom:8px"><div><label>Descripcion</label><input id="ed-desc-'+id+'" value="'+cObj.desc+'"></div><div><label>Fecha</label><input type="date" id="ed-fecha-'+id+'" value="'+cObj.fecha+'"></div><div><label>Categoria</label><select id="ed-cat-'+id+'">'+catOpts+'</select></div><div><label>Monto total</label><input type="number" id="ed-monto-'+id+'" value="'+cObj.monto+'" min="0" step="0.01"></div></div><div class="form-row three" style="margin-bottom:8px"><div><label>Cuotas</label><input type="number" id="ed-cuotas-'+id+'" value="'+cObj.cuotas+'" min="1" max="60"></div><div><label>Cuotas pagadas</label><input type="number" id="ed-pagadas-'+id+'" value="'+cObj.pagadas+'" min="0"></div><div><label>Primer vencimiento</label><input type="date" id="ed-pv-'+id+'" value="'+pv0+'"></div></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-sm primary" id="ed-save-'+id+'">Guardar</button><button class="btn btn-sm" id="ed-cancel-'+id+'">Cancelar</button></div></td>';
+  document.getElementById('ed-save-'+id).addEventListener('click',function(){cObj.desc=document.getElementById('ed-desc-'+id).value.trim()||cObj.desc;var fOld=cObj.fecha;cObj.fecha=document.getElementById('ed-fecha-'+id).value||cObj.fecha;var pvIn=document.getElementById('ed-pv-'+id).value;cObj.primerVenc=(pvIn&&pvIn!==pv0)?pvIn:((cObj.fecha!==fOld)?primerVencDe(tcE,cObj.fecha):(cObj.primerVenc||pvIn));cObj.cat=document.getElementById('ed-cat-'+id).value;cObj.monto=parseFloat(document.getElementById('ed-monto-'+id).value)||cObj.monto;cObj.cuotas=parseInt(document.getElementById('ed-cuotas-'+id).value)||cObj.cuotas;cObj.pagadas=Math.min(parseInt(document.getElementById('ed-pagadas-'+id).value)||0,cObj.cuotas);saveState();renderTarjetas();renderConsumos();renderTCStats();});
   document.getElementById('ed-cancel-'+id).addEventListener('click',function(){renderConsumos();});
 }
 function toggleCancelado(id){for(var i=0;i<state.consumos.length;i++)if(state.consumos[i].id===id){state.consumos[i].cancelado=!state.consumos[i].cancelado;break;}saveState();renderTarjetas();renderConsumos();renderTCStats();}
 function pagarCuota(id){for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.id===id&&c.pagadas<c.cuotas){c.pagadas++;break;}}saveState();renderTarjetas();renderConsumos();renderTCStats();}
 function deleteConsumo(id){var n=[];for(var i=0;i<state.consumos.length;i++)if(state.consumos[i].id!==id)n.push(state.consumos[i]);state.consumos=n;saveState();renderTarjetas();renderConsumos();renderTCStats();}
+
+function lagBadge(co,tc){
+  if(co.cancelado||!tc.lastCierre)return'';var pv=pvConsumo(co,tc);if(!pv)return'';
+  var esp=co.cuotas===1?(monthsBetween(pv,tc.lastCierre)>=0?1:0):Math.min(co.cuotas,Math.max(0,monthsBetween(pv,tc.lastCierre)+1));
+  var act=co.cuotas===1?0:co.pagadas;var d=act-esp;if(!d)return'';
+  return d<0?' <span style="color:#EF9F27;cursor:help" title="Desfasaje: segun su primer vencimiento ('+fmtDate(pv)+') deberia llevar '+esp+' cuota(s) al cierre del '+fmtDate(tc.lastCierre)+'. Usa Cerrar periodo para sincronizar.">&#9888; '+d+'</span>':' <span style="color:#85B7EB;cursor:help" title="Adelantada: lleva '+d+' cuota(s) mas que lo esperado al cierre del '+fmtDate(tc.lastCierre)+'">&#9650; +'+d+'</span>';
+}
 
 function renderConsumos(){
   var tc=null;for(var i=0;i<state.tarjetas.length;i++)if(state.tarjetas[i].id===+selectedTC){tc=state.tarjetas[i];break;}if(!tc)return;
@@ -1220,7 +1311,7 @@ function renderConsumos(){
   var consumos=todos;
   if(filtro==='activos'){consumos=[];for(var a=0;a<todos.length;a++)if(!todos[a].cancelado&&todos[a].pagadas<todos[a].cuotas)consumos.push(todos[a]);}
   if(filtro==='cancelados'){consumos=[];for(var b=0;b<todos.length;b++)if(todos[b].cancelado)consumos.push(todos[b]);}
-  var saldo=saldoPendiente(+selectedTC);var proxV=nextDate(tc.fechaVenc);var proxC=nextDate(tc.fechaCierre);var dV=daysUntil(proxV);var dC=daysUntil(proxC);
+  var saldo=saldoPendiente(+selectedTC);var proxV=proxVencTC(tc);var proxC=nextDate(tc.fechaCierre);var dV=daysUntil(proxV);var dC=daysUntil(proxC);
   document.getElementById('tc-metrics').innerHTML='<div class="metric"><div class="metric-label">Saldo pendiente</div><div class="metric-value expense">'+fmtS(saldo)+'</div></div><div class="metric"><div class="metric-label">Consumos activos</div><div class="metric-value">'+activos+'</div></div><div class="metric"><div class="metric-label">Dias al cierre</div><div class="metric-value '+(dC<=5?'warn':'savings')+'">'+dC+'</div></div><div class="metric"><div class="metric-label">Dias al vencimiento</div><div class="metric-value '+(dV<=5?'warn':'savings')+'">'+dV+'</div></div>';
   var tbody=document.querySelector('#co-table tbody');
   if(!consumos.length){tbody.innerHTML='<tr><td colspan="9" class="empty">No hay consumos en esta vista</td></tr>';return;}
@@ -1233,7 +1324,7 @@ function renderConsumos(){
     var periodoVenc=getPeriodoConsumo(co,tc);
     var periodoLbl='';var periodoColor='#555';
     if(periodoVenc){
-      var hoyStr=todayStr();var proxVencStr=nextDate(tc.fechaVenc);
+      var hoyStr=hoyLocal();var proxVencStr=proxVencTC(tc);
       if(isCan){periodoLbl='Pagado';periodoColor='#1D9E75';}
       else if(periodoVenc<hoyStr){periodoLbl='Vencido';periodoColor='#D85A30';}
       else if(periodoVenc===proxVencStr){periodoLbl='Próx. ('+fmtDate(periodoVenc)+')';periodoColor='#EF9F27';}
@@ -1245,7 +1336,7 @@ function renderConsumos(){
       +'<td>'+co.cat+'</td>'
       +'<td style="font-size:12px;color:'+periodoColor+';white-space:nowrap">'+periodoLbl+'</td>'
       +'<td style="text-align:right">'+fmt(co.monto)+'</td><td style="text-align:right">'+fmt(mc)+'</td>'
-      +'<td style="text-align:center"><div style="font-size:12px;margin-bottom:2px">'+co.pagadas+'/'+co.cuotas+'</div><div class="cuota-progress" style="justify-content:center">'+dots+'</div></td>'
+      +'<td style="text-align:center"><div style="font-size:12px;margin-bottom:2px">'+co.pagadas+'/'+co.cuotas+lagBadge(co,tc)+'</div><div class="cuota-progress" style="justify-content:center">'+dots+'</div></td>'
       +'<td style="text-align:right" class="'+(pend>0&&!isCan?'amount-negative':'amount-positive')+'">'+fmt(isCan?0:pend*mc)+'</td>'
       +'<td style="white-space:nowrap"><button class="btn btn-sm btn-info" data-edit="'+co.id+'">Ed</button>'
       +(!isCan&&pend>0?'<button class="btn btn-sm btn-warn" data-pagar="'+co.id+'">+1</button>':'')
@@ -1309,9 +1400,7 @@ function getCompromisosMes(meses){
         // La cuota número (pagadas+1) cae en el primer vencimiento tras el cierre que incluye la compra,
         // luego cada mes siguiente una cuota más
         // Calcular mes de primera cuota: próximo cierre tras fecha de compra → siguiente vencimiento
-        var proxCierreTrasCompra=new Date(fechaCompra.getFullYear(),fechaCompra.getMonth(),diaOriginalCierre);
-        if(proxCierreTrasCompra<=fechaCompra) proxCierreTrasCompra=new Date(fechaCompra.getFullYear(),fechaCompra.getMonth()+1,diaOriginalCierre);
-        var primerVenc=new Date(proxCierreTrasCompra.getFullYear(),proxCierreTrasCompra.getMonth()+1,diaOriginalVenc);
+        var primerVenc=parseD(pvConsumo(co,tc));
         // Mes de la cuota = primerVenc + (nroCuota-1) meses
         // nroCuota para este "mes" = diferencia en meses entre primerVenc y fechaVencMes + 1
         var diffMeses=(fechaVencMes.getFullYear()-primerVenc.getFullYear())*12+(fechaVencMes.getMonth()-primerVenc.getMonth());
