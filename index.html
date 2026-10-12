@@ -879,16 +879,30 @@ function deleteRecurrente(recId){
 }
 
 // SALDOS TARJETA
-function saldoPendiente(tcId){
-  var tot=0;for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.tcId===tcId&&!c.cancelado)tot+=Math.max(0,c.cuotas-c.pagadas)*(c.monto/c.cuotas);}return tot;
+// Cuotas que faltan pagar segun el contador "pagadas" (el mismo que se ve en la columna Cuotas de la tabla)
+function cuotasPendCo(c){
+  if(!c||c.cancelado)return 0;
+  var cu=parseInt(c.cuotas)||1;var pg=parseInt(c.pagadas)||0;
+  return Math.max(0,cu-pg);
 }
+function cuotaCo(c){var cu=parseInt(c.cuotas)||1;return (parseFloat(c.monto)||0)/cu;}
+// Total adeudado = suma de (cuotas no pagadas x valor de cuota) de todos los consumos activos
+function saldoPendiente(tcId){
+  var tot=0;
+  for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.tcId!==tcId)continue;tot+=cuotasPendCo(c)*cuotaCo(c);}
+  return tot;
+}
+// Proximo vencimiento = 1 cuota de cada consumo que todavia tiene cuotas pendientes
+// (pagos unicos sin pagar incluidos) + el ultimo monto de cada suscripcion recurrente.
+// Solo se excluyen las compras cuyo 1er vencimiento es posterior al proximo vencimiento (entran en el resumen siguiente).
 function saldoProxVenc(tcObj){
   var V=proxVencTC(tcObj);var tot=0;
   for(var i=0;i<state.consumos.length;i++){
-    var c=state.consumos[i];if(c.tcId!==tcObj.id||c.cancelado||!c.fecha)continue;
-    var pv=pvConsumo(c,tcObj);if(!pv)continue;var n=monthsBetween(pv,V)+1;
-    if(c.cuotas===1){if(n>=1)tot+=c.monto;}
-    else if(n>=1&&n<=c.cuotas&&n>c.pagadas)tot+=c.monto/c.cuotas;
+    var c=state.consumos[i];if(c.tcId!==tcObj.id)continue;
+    if(cuotasPendCo(c)<=0)continue;
+    var pv=pvConsumo(c,tcObj);
+    if(pv&&V&&monthsBetween(pv,V)<0)continue;
+    tot+=cuotaCo(c);
   }
   for(var j=0;j<state.recurrentes.length;j++){var rObj=state.recurrentes[j];if(rObj.tcId!==tcObj.id)continue;tot+=getRecMonto(rObj);}
   return Math.round(tot);
@@ -1238,7 +1252,7 @@ function renderTarjetas(){
     var tc=state.tarjetas[i];var saldo=saldoPendiente(tc.id);var sVenc=saldoProxVenc(tc);
     var proxV=proxVencTC(tc);var proxC=nextDate(tc.fechaCierre);var estV=tc.fechaVenc<hoyLocal();var estC=tc.fechaCierre<hoyLocal();
     var diasV=daysUntil(proxV);var diasC=daysUntil(proxC);var warnV=diasV<=5;var isSel=selectedTC===tc.id;
-    var yaV=vencsPendientes(tc).length>0;var yaProc=!!tc.lastCierre;
+    var yaV=vencsPendientes(tc).length>0;var yaProc=!!tc.lastCierre;var nDesf=contarDesfasajes(tc);
     hCards+='<div class="tc-card'+(warnV?' warn-venc':'')+(isSel?' selected':'')+'">'
       +'<div class="tc-name">'+tc.nombre+'</div>'+(tc.banco?'<div class="tc-meta">'+tc.banco+'</div>':'')
       +'<div class="tc-meta" style="margin-top:6px">Cierre'+(estC?' (estimado)':'')+': <strong>'+fmtDate(proxC)+'</strong><span class="dias-badge '+(diasC<=5?'badge-warn':'badge-ok')+'">'+diasC+' dias</span></div>'
@@ -1248,6 +1262,7 @@ function renderTarjetas(){
       +'<div><div style="font-size:11px;color:#aaa;margin-bottom:2px">Proximo vencimiento</div><div style="font-size:18px;font-weight:500;color:#EF9F27">'+fmtS(sVenc)+'</div></div>'
       +'</div>'
       +(yaV?'<div style="font-size:12px;color:#FAC775;margin-top:6px;background:#2a1a00;border-radius:6px;padding:6px 8px">Vencimiento pendiente de procesar</div>':'')
+      +(nDesf>0?'<div style="font-size:12px;color:#EF9F27;margin-top:6px;background:#2a1a00;border-radius:6px;padding:6px 8px">&#9888; '+nDesf+' consumo(s) con cuotas desfasadas respecto del cierre del '+fmtDate(tc.lastCierre)+'. Revisalos (marcados con &#9888; en la tabla) o usa Cerrar periodo para sincronizar.</div>':'')
       +(yaProc&&!yaV?'<div style="font-size:12px;color:#9FE1CB;margin-top:6px;background:#001a0a;border-radius:6px;padding:6px 8px">Ultimo cierre: '+fmtDate(tc.lastCierre)+(tc.lastCierreInfo?' &middot; '+tc.lastCierreInfo.cC+' cuota(s) registradas'+(tc.lastCierreInfo.c1?', '+tc.lastCierreInfo.c1+' pago(s) unico(s) cancelados':''):'')+(estV||estC?'<br>Fechas estimadas: actualiza cierre y vencimiento con el boton Fechas cuando el banco los publique.':'')+'</div>':'')
       +'<div class="tc-actions"><button class="btn btn-sm primary" data-sel="'+tc.id+'">Ver consumos</button><button class="btn btn-sm btn-info" data-edittc="'+tc.id+'">Fechas</button><button class="btn btn-sm btn-warn" data-cierre="'+tc.id+'">Cerrar periodo</button><button class="btn btn-sm btn-danger" data-deltc="'+tc.id+'">Eliminar</button></div></div>';
   }
@@ -1295,10 +1310,15 @@ function toggleCancelado(id){for(var i=0;i<state.consumos.length;i++)if(state.co
 function pagarCuota(id){for(var i=0;i<state.consumos.length;i++){var c=state.consumos[i];if(c.id===id&&c.pagadas<c.cuotas){c.pagadas++;break;}}saveState();renderTarjetas();renderConsumos();renderTCStats();}
 function deleteConsumo(id){var n=[];for(var i=0;i<state.consumos.length;i++)if(state.consumos[i].id!==id)n.push(state.consumos[i]);state.consumos=n;saveState();renderTarjetas();renderConsumos();renderTCStats();}
 
+function contarDesfasajes(tc){
+  if(!tc||!tc.lastCierre)return 0;var n=0;
+  for(var i=0;i<state.consumos.length;i++){var co=state.consumos[i];if(co.tcId===tc.id&&lagBadge(co,tc).indexOf('&#9888;')!==-1)n++;}
+  return n;
+}
 function lagBadge(co,tc){
   if(co.cancelado||!tc.lastCierre)return'';var pv=pvConsumo(co,tc);if(!pv)return'';
   var esp=co.cuotas===1?(monthsBetween(pv,tc.lastCierre)>=0?1:0):Math.min(co.cuotas,Math.max(0,monthsBetween(pv,tc.lastCierre)+1));
-  var act=co.cuotas===1?0:co.pagadas;var d=act-esp;if(!d)return'';
+  var act=co.cuotas===1?Math.min(1,co.pagadas||0):co.pagadas;var d=act-esp;if(!d)return'';
   return d<0?' <span style="color:#EF9F27;cursor:help" title="Desfasaje: segun su primer vencimiento ('+fmtDate(pv)+') deberia llevar '+esp+' cuota(s) al cierre del '+fmtDate(tc.lastCierre)+'. Usa Cerrar periodo para sincronizar.">&#9888; '+d+'</span>':' <span style="color:#85B7EB;cursor:help" title="Adelantada: lleva '+d+' cuota(s) mas que lo esperado al cierre del '+fmtDate(tc.lastCierre)+'">&#9650; +'+d+'</span>';
 }
 
