@@ -271,6 +271,11 @@ db.ref('finanzas/state').on('value', function(snap) {
 <div class="section active" id="tab-resumen">
   <div class="metric-grid" id="summary-cards"></div>
   <div class="card">
+    <h3>Indicadores del plan de finanzas</h3>
+    <div style="font-size:12px;color:#888;margin:-4px 0 10px" id="indicadores-periodo"></div>
+    <div class="metric-grid" id="indicadores-grid" style="margin-bottom:0"></div>
+  </div>
+  <div class="card">
     <h3>Ingresos vs Gastos - ultimos 6 meses</h3>
     <div class="legend" id="chart-legend"></div>
     <div style="position:relative;width:100%;height:240px"><canvas id="mainChart" role="img" aria-label="Ingresos y gastos"></canvas></div>
@@ -2067,7 +2072,104 @@ function renderCedearsTabla(){
 function renderCedears(){fetchCedears();}
 
 // RESUMEN
+// ===== INDICADORES DEL PLAN (pestaña Resumen) =====
+// Metas del "Diagnóstico y plan de finanzas del hogar 2026-2027".
+// Promedios sobre los últimos 3 meses cerrados (sin contar el mes en curso).
+var IND_METAS = {
+  ahorro:    {jun: 5,       dic: 10},       // % de los ingresos (mínimo)
+  tarjetas:  {jun: 2200000, dic: 2000000},  // $ por mes (máximo)
+  cuotas:    {jun: 3000000, dic: 2000000},  // $ pendientes (máximo)
+  liquidez:  {jun: 1,       dic: 2},        // meses de gasto (mínimo)
+  fijo:      {jun: 75,      dic: 65},       // % del gasto (máximo)
+  comida:    {jun: 650000,  dic: 650000}    // $ por mes (máximo)
+};
+function _indMesesCerrados(n){
+  var hoy = new Date(), r = [];
+  for (var i = n; i >= 1; i--) { var d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1); r.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); }
+  return r;
+}
+function _indEsPrestamo(t){ return t.cat === 'Auto' && /prestamo/i.test(t.desc || ''); }
+function calcIndicadores(){
+  var meses = _indMesesCerrados(3), nm = meses.length;
+  var ing = 0, gas = 0, tj = 0, pr = 0, comEf = 0, comTj = 0;
+  for (var i = 0; i < state.transactions.length; i++) {
+    var t = state.transactions[i], m = (t.date || '').slice(0, 7);
+    if (meses.indexOf(m) < 0) continue;
+    var a = +t.amount || 0;
+    if (t.type === 'ingreso') { ing += a; continue; }
+    gas += a;
+    if (t.cat === 'Tarjeta de Credito') tj += a;
+    if (_indEsPrestamo(t)) pr += a;
+    if (t.cat === 'Alimentacion') comEf += a;
+  }
+  var cuotasPend = 0;
+  for (var j = 0; j < state.consumos.length; j++) {
+    var c = state.consumos[j];
+    if (c.cancelado) continue;
+    var cu = parseInt(c.cuotas) || 1, pend = Math.max(0, cu - (parseInt(c.pagadas) || 0));
+    cuotasPend += pend * (parseFloat(c.monto) || 0) / cu;
+    if (c.cat === 'Alimentacion' && c.fecha && meses.indexOf(c.fecha.slice(0, 7)) >= 0) comTj += (parseFloat(c.monto) || 0);
+  }
+  var liq = 0, cuentas = (state.agenda && state.agenda.cuentas) || [];
+  for (var k = 0; k < cuentas.length; k++) liq += parseFloat(cuentas[k].saldo) || 0;
+  var capital = 0, cuotasRest = 0;
+  for (var p = 0; p < state.prestamoAuto.length; p++) if (!state.prestamoAuto[p].cancelada) { capital += +state.prestamoAuto[p].capital || 0; cuotasRest++; }
+  var fondo = null;
+  for (var g = 0; g < state.goals.length; g++) if (/emergencia/i.test(state.goals[g].name || '')) fondo = state.goals[g];
+  var gasMes = gas / nm;
+  return {
+    meses: meses,
+    ahorro: ing > 0 ? (ing - gas) / ing * 100 : 0,
+    tarjetas: tj / nm,
+    cuotas: cuotasPend,
+    liquidez: gasMes > 0 ? liq / gasMes : 0,
+    liquidezPesos: liq,
+    fijo: gas > 0 ? (tj + pr) / gas * 100 : 0,
+    comida: (comEf + comTj) / nm,
+    capital: capital, cuotasRest: cuotasRest,
+    fondo: fondo
+  };
+}
+function renderIndicadores(){
+  var el = document.getElementById('indicadores-grid'); if (!el) return;
+  var d = calcIndicadores();
+  function pct(v){ return v.toFixed(1).replace('.', ',') + '%'; }
+  function mesesF(v){ return v.toFixed(2).replace('.', ',') + ' meses'; }
+  // tipo 'min' = cuanto más alto mejor; 'max' = cuanto más bajo mejor
+  function estado(v, m, tipo){
+    var okDic = tipo === 'min' ? v >= m.dic : v <= m.dic;
+    var okJun = tipo === 'min' ? v >= m.jun : v <= m.jun;
+    return okDic ? {c:'#1D9E75', t:'Cumple meta dic-27'} : okJun ? {c:'#EF9F27', t:'Cumple meta jun-27'} : {c:'#D85A30', t:'Fuera de meta'};
+  }
+  function tarjeta(titulo, valor, e, metas){
+    return '<div class="metric" style="border-left:4px solid ' + e.c + '">'
+      + '<div class="metric-label">' + titulo + '</div>'
+      + '<div class="metric-value" style="color:' + e.c + '">' + valor + '</div>'
+      + '<div style="font-size:11px;color:#888;margin-top:4px">' + metas + '</div>'
+      + '<div style="font-size:11px;color:' + e.c + ';margin-top:2px">' + e.t + '</div></div>';
+  }
+  var M = IND_METAS, h = '';
+  h += tarjeta('Tasa de ahorro', pct(d.ahorro), estado(d.ahorro, M.ahorro, 'min'), 'Metas: ≥5% jun-27 · ≥10% dic-27');
+  h += tarjeta('Resumen de tarjetas / mes', fmtS(d.tarjetas), estado(d.tarjetas, M.tarjetas, 'max'), 'Metas: ≤$2,2M · ≤$2,0M');
+  h += tarjeta('Cuotas de tarjeta pendientes', fmtS(d.cuotas), estado(d.cuotas, M.cuotas, 'max'), 'Metas: <$3M · <$2M');
+  h += tarjeta('Liquidez (meses de gasto)', mesesF(d.liquidez), estado(d.liquidez, M.liquidez, 'min'), fmtS(d.liquidezPesos) + ' en cuentas · Metas: 1 · 2');
+  h += tarjeta('Préstamo + tarjetas / gasto', pct(d.fijo), estado(d.fijo, M.fijo, 'max'), 'Metas: <75% · <65%');
+  h += tarjeta('Comida (efectivo + tarjeta) / mes', fmtS(d.comida), estado(d.comida, M.comida, 'max'), 'Meta: ≤$650k por mes');
+  var fe = d.fondo ? Math.min(100, Math.round((d.fondo.saved || 0) / (d.fondo.target || 1) * 100)) : 0;
+  h += '<div class="metric" style="border-left:4px solid #378ADD"><div class="metric-label">Fondo de emergencia</div>'
+    + '<div class="metric-value savings">' + (d.fondo ? fe + '%' : 'Sin meta') + '</div>'
+    + '<div style="font-size:11px;color:#888;margin-top:4px">' + (d.fondo ? fmtS(d.fondo.saved || 0) + ' de ' + fmtS(d.fondo.target || 0) : 'Creá la meta "Fondo de Emergencia"') + '</div>'
+    + '<div class="progress-bar" style="margin-top:6px"><div class="progress-fill" style="width:' + fe + '%;background:#378ADD"></div></div></div>';
+  h += '<div class="metric" style="border-left:4px solid #378ADD"><div class="metric-label">Capital adeudado préstamo auto</div>'
+    + '<div class="metric-value savings">' + fmtS(d.capital) + '</div>'
+    + '<div style="font-size:11px;color:#888;margin-top:4px">' + d.cuotasRest + ' cuotas restantes · bajarlo con adelantos de capital</div></div>';
+  el.innerHTML = h;
+  var per = document.getElementById('indicadores-periodo');
+  if (per) per.textContent = 'Promedio de ' + d.meses.map(monthLbl).join(', ') + ' (meses cerrados)';
+}
+
 function renderSummary(){
+  try{renderIndicadores();}catch(e){console.warn('Indicadores:',e);}
   destroyChart('main');
   var cm=getCurMonth();var mt=[];for(var i=0;i<state.transactions.length;i++)if(state.transactions[i].date.startsWith(cm))mt.push(state.transactions[i]);
   var income=0,expense=0;for(var j=0;j<mt.length;j++){if(mt[j].type==='ingreso')income+=mt[j].amount;else expense+=mt[j].amount;}
