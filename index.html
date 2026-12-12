@@ -129,17 +129,95 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-// Guardar todo el state en Firebase
+// ===== Sincronización con Firebase =====
+// Cada sección del state se guarda por separado (solo las que cambiaron) y
+// todas las pestañas/dispositivos abiertos escuchan los cambios en vivo.
+// Así una pestaña vieja ya no puede pisar los datos cargados desde otra.
+var STATE_KEYS = ['transactions','tarjetas','consumos','recurrentes','budget','goals','debts',
+  'instrumentos','movimientos','prestamoAuto','analisis','agenda','cotizacionesUltFetch'];
+var _lastSync = {};      // clave -> versión canónica de lo que hay en Firebase
+var _booted = false;     // no se guarda nada hasta haber leído Firebase
+var _pendingRemote = false;
+
+// Copia "como la guarda Firebase": sin null/undefined, sin arrays ni objetos vacíos
+function _fbNorm(v){
+  if (v === null || v === undefined) return undefined;
+  if (Array.isArray(v)) {
+    var a = [];
+    for (var i = 0; i < v.length; i++) { var x = _fbNorm(v[i]); a.push(x === undefined ? null : x); }
+    while (a.length && a[a.length-1] === null) a.pop();
+    return a.length ? a : undefined;
+  }
+  if (typeof v === 'object') {
+    var o = {}, n = 0, ks = Object.keys(v).sort();
+    for (var j = 0; j < ks.length; j++) { var y = _fbNorm(v[ks[j]]); if (y !== undefined) { o[ks[j]] = y; n++; } }
+    return n ? o : undefined;
+  }
+  if (typeof v === 'number' && !isFinite(v)) return undefined;
+  return v;
+}
+function _canon(v){ var n = _fbNorm(v); return n === undefined ? '' : JSON.stringify(n); }
+
+// Guarda solo las secciones del state que cambiaron desde la última sincronización
 function saveState() {
-  db.ref('finanzas/state').set(state)
-    .catch(function(e){ console.warn('Error guardando:', e); });
+  if (!_booted) { console.warn('saveState ignorado: Firebase todavía no cargó'); return; }
+  var upd = {}, n = 0;
+  for (var i = 0; i < STATE_KEYS.length; i++) {
+    var k = STATE_KEYS[i], c = _canon(state[k]);
+    if (c !== _lastSync[k]) { upd[k] = c === '' ? null : JSON.parse(c); _lastSync[k] = c; n++; }
+  }
+  if (!n) return;
+  db.ref('finanzas/state').update(upd)
+    .catch(function(e){ console.warn('Error guardando:', e); alert('No se pudo guardar en Firebase: ' + e.message); });
 }
 
-// Cargar desde Firebase al iniciar
-db.ref('finanzas/state').once('value').then(function(snap) {
-  if (snap.exists()) {
-    var saved = snap.val();
+function _isEditing(){
+  var a = document.activeElement;
+  return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'filter-month';
+}
+function _avisoSync(){
+  var el = document.getElementById('sync-toast');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'sync-toast';
+    el.style.cssText = 'position:fixed;bottom:16px;right:16px;background:#0c2233;color:#85B7EB;border:1px solid #378ADD;border-radius:8px;padding:8px 14px;font-size:13px;z-index:9999;transition:opacity .4s';
+    document.body.appendChild(el);
+  }
+  el.textContent = 'Datos actualizados desde otra pestaña o dispositivo';
+  el.style.opacity = '1';
+  clearTimeout(el._t); el._t = setTimeout(function(){ el.style.opacity = '0'; }, 3000);
+}
+function _rerenderRemoto(){
+  _pendingRemote = false;
+  try { populateMonthFilter(); renderAll(); showTab(activeTab); } catch (e) { console.warn('Error re-dibujando:', e); }
+  _avisoSync();
+}
+document.addEventListener('focusout', function(){
+  setTimeout(function(){ if (_pendingRemote && !_isEditing()) _rerenderRemoto(); }, 50);
+});
 
+function _aplicarRemoto(saved){
+  var cambio = false;
+  for (var i = 0; i < STATE_KEYS.length; i++) {
+    var k = STATE_KEYS[i], c = _canon(saved[k]);
+    if (c === _lastSync[k]) continue;
+    _lastSync[k] = c;
+    var v = c === '' ? null : JSON.parse(c);
+    if (k === 'agenda') state.agenda = v || {cuentas:[], items:[]};
+    else if (k === 'budget') state.budget = v || {};
+    else if (k === 'cotizacionesUltFetch') state.cotizacionesUltFetch = v || '';
+    else state[k] = v || [];
+    cambio = true;
+  }
+  if (!cambio) return;
+  if (_isEditing()) _pendingRemote = true; else _rerenderRemoto();
+}
+
+// Carga inicial + escucha en vivo
+db.ref('finanzas/state').on('value', function(snap) {
+  var saved = snap.val();
+  if (_booted) { if (saved) _aplicarRemoto(saved); return; }
+
+  if (saved) {
     if (saved.tarjetas)      state.tarjetas      = saved.tarjetas;
     if (saved.consumos)      state.consumos      = saved.consumos;
     if (saved.recurrentes)   state.recurrentes   = saved.recurrentes || [];
@@ -152,11 +230,12 @@ db.ref('finanzas/state').once('value').then(function(snap) {
     if (saved.analisis)      state.analisis      = saved.analisis;
     if (saved.agenda)        state.agenda        = saved.agenda;
     if (saved.cotizacionesUltFetch) state.cotizacionesUltFetch = saved.cotizacionesUltFetch;
-    if (saved.transactions && saved.transactions.length > 0) {
-      state.transactions = saved.transactions;
-    }
+    if (saved.transactions && saved.transactions.length > 0) state.transactions = saved.transactions;
+    for (var i = 0; i < STATE_KEYS.length; i++) _lastSync[STATE_KEYS[i]] = _canon(saved[STATE_KEYS[i]]);
+    _booted = true;
   } else {
     // Si no hay nada en Firebase, inicializar desde RAW
+    _booted = true;
     if (!state.transactions || state.transactions.length === 0) {
       state.transactions = [];
       for (var ti = 0; ti < RAW.length; ti++) {
@@ -179,9 +258,8 @@ db.ref('finanzas/state').once('value').then(function(snap) {
   // Cuando 'state' esté listo, armamos toda la UI
   bootstrapApp();
 
-}).catch(function(e){
+}, function(e){
   console.warn('Error cargando:', e);
-  // Fallback: si querés, podés inicializar con RAW y llamar bootstrapApp() igual
 });
 </script>
 </head>
