@@ -441,10 +441,15 @@ db.ref('finanzas/state').on('value', function(snap) {
             <option value="todos">Todos</option>
             <option value="cancelados">Solo cancelados</option>
           </select>
+          <label style="font-size:12px;margin:0 0 0 6px;color:#aaa">Orden:</label>
+          <select id="co-orden" style="width:auto;padding:4px 8px;font-size:12px">
+            <option value="desc">Fecha: más recientes primero</option>
+            <option value="asc">Fecha: más antiguos primero</option>
+          </select>
         </div>
       </div>
       <table id="co-table">
-        <thead><tr><th>Fecha</th><th>Descripcion</th><th>Categoria</th><th>Resumen</th><th style="text-align:right">Total</th><th style="text-align:right">Cuota</th><th style="text-align:center">Cuotas</th><th style="text-align:right">Pendiente</th><th></th></tr></thead>
+        <thead><tr><th id="co-th-fecha" style="cursor:pointer;white-space:nowrap" title="Ordenar por fecha">Fecha <span id="co-th-flecha">▼</span></th><th>Descripcion</th><th>Categoria</th><th>Resumen</th><th style="text-align:right">Total</th><th style="text-align:right">Cuota</th><th style="text-align:center">Cuotas</th><th style="text-align:right">Pendiente</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -1174,6 +1179,9 @@ function bindEvents(){
   document.getElementById('btn-reset-rec').addEventListener('click',function(){if(!confirm('Borrar todas las suscripciones recurrentes?'))return;state.recurrentes=[];saveState();alert('Recurrentes borrados.');renderTarjetas();if(selectedTC)renderConsumosSection();});
   document.getElementById('tc-selector').addEventListener('change',function(e){selectedTC=+e.target.value;renderConsumosSection();});
   document.getElementById('co-filter').addEventListener('change',renderConsumos);
+  (function(){var v='desc';try{v=localStorage.getItem('coOrden')||'desc';}catch(e){}var sel=document.getElementById('co-orden');if(sel)sel.value=(v==='asc'?'asc':'desc');})();
+  document.getElementById('co-orden').addEventListener('change',function(e){setOrdenConsumos(e.target.value);});
+  document.getElementById('co-th-fecha').addEventListener('click',function(){setOrdenConsumos(getOrdenConsumos()==='asc'?'desc':'asc');});
   document.getElementById('co-tipo').addEventListener('change',function(e){var rec=e.target.value==='recurrente';document.getElementById('co-cuotas-wrap').style.display=rec?'none':'';document.getElementById('co-pagadas-wrap').style.display=rec?'none':'';});
   document.getElementById('co-monto').addEventListener('input',updateCoPreview);
   document.getElementById('co-cuotas').addEventListener('input',updateCoPreview);
@@ -1405,6 +1413,16 @@ function lagBadge(co,tc){
   return d<0?' <span style="color:#EF9F27;cursor:help" title="Desfasaje: segun su primer vencimiento ('+fmtDate(pv)+') deberia llevar '+esp+' cuota(s) al cierre del '+fmtDate(tc.lastCierre)+'. Usa Cerrar periodo para sincronizar.">&#9888; '+d+'</span>':' <span style="color:#85B7EB;cursor:help" title="Adelantada: lleva '+d+' cuota(s) mas que lo esperado al cierre del '+fmtDate(tc.lastCierre)+'">&#9650; +'+d+'</span>';
 }
 
+// Orden de la lista de consumos (por defecto: fecha descendente). Se recuerda en este navegador.
+function getOrdenConsumos(){
+  var sel=document.getElementById('co-orden');
+  return sel&&sel.value==='asc'?'asc':'desc';
+}
+function setOrdenConsumos(v){
+  var sel=document.getElementById('co-orden');if(sel)sel.value=v;
+  try{localStorage.setItem('coOrden',v);}catch(e){}
+  renderConsumos();
+}
 function renderConsumos(){
   var tc=null;for(var i=0;i<state.tarjetas.length;i++)if(state.tarjetas[i].id===+selectedTC){tc=state.tarjetas[i];break;}if(!tc)return;
   document.getElementById('tc-consumos-title').textContent='Consumos - '+tc.nombre;
@@ -1416,6 +1434,9 @@ function renderConsumos(){
   if(filtro==='cancelados'){consumos=[];for(var b=0;b<todos.length;b++)if(todos[b].cancelado)consumos.push(todos[b]);}
   var saldo=saldoPendiente(+selectedTC);var proxV=proxVencTC(tc);var proxC=nextDate(tc.fechaCierre);var dV=daysUntil(proxV);var dC=daysUntil(proxC);
   document.getElementById('tc-metrics').innerHTML='<div class="metric"><div class="metric-label">Saldo pendiente</div><div class="metric-value expense">'+fmtS(saldo)+'</div></div><div class="metric"><div class="metric-label">Consumos activos</div><div class="metric-value">'+activos+'</div></div><div class="metric"><div class="metric-label">Dias al cierre</div><div class="metric-value '+(dC<=5?'warn':'savings')+'">'+dC+'</div></div><div class="metric"><div class="metric-label">Dias al vencimiento</div><div class="metric-value '+(dV<=5?'warn':'savings')+'">'+dV+'</div></div>';
+  var orden=getOrdenConsumos();
+  consumos=consumos.slice().sort(function(a,b){var fa=a.fecha||'',fb=b.fecha||'';if(fa===fb)return (b.id||0)-(a.id||0);return orden==='asc'?(fa<fb?-1:1):(fa<fb?1:-1);});
+  var flecha=document.getElementById('co-th-flecha');if(flecha)flecha.textContent=orden==='asc'?'▲':'▼';
   var tbody=document.querySelector('#co-table tbody');
   if(!consumos.length){tbody.innerHTML='<tr><td colspan="9" class="empty">No hay consumos en esta vista</td></tr>';return;}
   var hRows='';
